@@ -1,0 +1,140 @@
+import type { ActiveView, UpdateState } from '../types';
+
+interface TopBarProps {
+  activeView: ActiveView;
+  searchQuery: string;
+  updateState: UpdateState;
+  onSearchChange: (q: string) => void;
+  onSwitchView: (view: ActiveView) => void;
+  onQuickAdd: () => void;
+}
+
+export function TopBar({
+  activeView,
+  searchQuery,
+  updateState,
+  onSearchChange,
+  onSwitchView,
+  onQuickAdd,
+}: TopBarProps) {
+  const isSettings = activeView === 'settings';
+  const hasUpdate = updateState.status === 'available' || updateState.status === 'downloaded';
+
+  return (
+    <header className="sticky top-0 z-30 bg-surface-container-lowest border-b border-outline-variant px-page-margin py-gutter-md">
+      <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-gutter-lg">
+        {/* Brand & Workspace Identity */}
+        <button
+          type="button"
+          onClick={() => onSwitchView('calendar')}
+          className="flex items-center gap-gutter-md text-left group focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded"
+        >
+          <div className="w-8 h-8 rounded bg-primary text-on-primary flex items-center justify-center shrink-0 transition-colors duration-state-change ease-state-change">
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+              event_note
+            </span>
+          </div>
+          <div className="flex items-baseline gap-gutter-sm">
+            <span className="font-title text-title-md text-on-surface">Tally</span>
+            <span className="text-outline-variant" aria-hidden="true">
+              /
+            </span>
+            <span className="font-body text-body-sm text-on-surface-variant">Personal Tasks</span>
+          </div>
+        </button>
+
+        {/* Primary View Switcher */}
+        <div role="tablist" aria-label="Workspace views" className="inline-flex items-center gap-gutter-xs p-gutter-xs rounded bg-surface-container border border-outline-variant">
+          <button
+            role="tab"
+            type="button"
+            aria-selected={activeView === 'calendar'}
+            onClick={() => onSwitchView('calendar')}
+            className={`inline-flex items-center gap-gutter-sm px-gutter-md py-gutter-xs rounded-sm font-label transition-colors duration-state-change ease-state-change ${
+              activeView === 'calendar'
+                ? 'bg-surface-container-lowest text-primary shadow-sm'
+                : 'text-on-surface-variant hover:text-on-surface'
+            }`}
+          >
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+              calendar_month
+            </span>
+            <span className="text-label-lg">Calendar</span>
+          </button>
+
+          <button
+            role="tab"
+            type="button"
+            aria-selected={activeView === 'board'}
+            onClick={() => onSwitchView('board')}
+            className={`inline-flex items-center gap-gutter-sm px-gutter-md py-gutter-xs rounded-sm font-label transition-colors duration-state-change ease-state-change ${
+              activeView === 'board'
+                ? 'bg-surface-container-lowest text-primary shadow-sm'
+                : 'text-on-surface-variant hover:text-on-surface'
+            }`}
+          >
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+              view_list
+            </span>
+            <span className="text-label-lg">Board</span>
+          </button>
+        </div>
+
+        {/* Global Search, Settings Icon & Primary Add Action */}
+        <div className="flex items-center gap-gutter-sm">
+          {!isSettings && (
+            <div className="relative hidden sm:block">
+              <span
+                className="material-symbols-outlined text-[18px] text-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              >
+                search
+              </span>
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => onSearchChange(e.target.value)}
+                placeholder="Filter tasks..."
+                aria-label="Filter tasks"
+                className="w-48 lg:w-56 pl-9 pr-3 py-gutter-xs rounded bg-surface-container-low border border-outline-variant font-body text-body-sm text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent focus:bg-surface-container-lowest transition-colors duration-state-change ease-state-change"
+              />
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => onSwitchView(isSettings ? 'calendar' : 'settings')}
+            aria-label="Settings and theme preferences"
+            title={hasUpdate ? `Update available (v${updateState.version ?? ''})` : 'Settings & Theme'}
+            className={`relative inline-flex items-center justify-center w-9 h-9 rounded border transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+              isSettings
+                ? 'bg-surface-variant text-primary border-primary'
+                : 'bg-surface-container-lowest text-on-surface-variant border-outline-variant hover:bg-surface-container-low hover:text-on-surface'
+            }`}
+          >
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+              tune
+            </span>
+            {hasUpdate && (
+              <span
+                className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-secondary ring-2 ring-surface-container-lowest"
+                aria-label="Update available"
+              />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={onQuickAdd}
+            className="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-primary text-on-primary font-label hover:bg-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface-container-lowest transition-colors duration-state-change ease-state-change"
+          >
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+              add
+            </span>
+            <span className="text-label-lg">Add task</span>
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+}

@@ -1,0 +1,189 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Light Mode — Warm Sage & Stone */
+  --c-primary: 16 83 63; /* #10533F */
+  --c-on-primary: 255 255 255; /* #FFFFFF */
+  --c-primary-container: 46 107 86; /* #2E6B56 */
+  --c-on-primary-container: 170 233 206; /* #AAE9CE */
+
+  --c-secondary: 153 71 3; /* #994703 */
+  --c-on-secondary: 255 255 255; /* #FFFFFF */
+  --c-secondary-container: 252 147 79; /* #FC934F */
+  --c-on-secondary-container: 109 48 0; /* #6D3000 */
+
+  --c-tertiary: 113 56 53; /* #713835 */
+  --c-on-tertiary: 255 255 255; /* #FFFFFF */
+  --c-tertiary-container: 141 79 75; /* #8D4F4B */
+  --c-on-tertiary-container: 255 209 205; /* #FFD1CD */
+
+  --c-error: 186 26 26; /* #BA1A1A */
+  --c-on-error: 255 255 255; /* #FFFFFF */
+  --c-error-container: 255 218 214; /* #FFDAD6 */
+  --c-on-error-container: 147 0 10; /* #93000A */
+
+  --c-background: 248 250 246; /* #F8FAF6 */
+  --c-on-background: 25 28 26; /* #191C1A */
+  --c-surface: 248 250 246; /* #F8FAF6 */
+  --c-surface-dim: 216 219 215; /* #D8DBD7 */
+  --c-surface-bright: 248 250 246; /* #F8FAF6 */
+  --c-surface-container-lowest: 255 255 255; /* #FFFFFF */
+  --c-surface-container-low: 242 244 241; /* #F2F4F1 */
+  --c-surface-container: 236 238 235; /* #ECEEEB */
+  --c-surface-container-high: 231 233 229; /* #E7E9E5 */
+  --c-surface-container-highest: 225 227 224; /* #E1E3E0 */
+  --c-on-surface: 25 28 26; /* #191C1A */
+  --c-surface-variant: 219 229 222; /* #DBE5DE */
+  --c-on-surface-variant: 64 73 68; /* #404944 */
+  --c-outline: 112 121 116; /* #707974 */
+  --c-outline-variant: 191 201 195; /* #BFC9C3 */
+  --c-inverse-surface: 46 49 47; /* #2E312F */
+  --c-inverse-on-surface: 239 241 238; /* #EFF1EE */
+
+  /* Tinted Status & Priority Pills (Light) */
+  --c-status-done-tint: 230 244 236; /* #E6F4EC */
+  --c-on-status-done-tint: 17 77 48; /* #114D30 */
+  --c-status-working-tint: 253 241 223; /* #FDF1DF */
+  --c-on-status-working-tint: 109 61 4; /* #6D3D04 */
+  --c-status-stuck-tint: 252 232 230; /* #FCE8E6 */
+  --c-on-status-stuck-tint: 111 29 25; /* #6F1D19 */
+  --c-status-todo-tint: 236 238 235; /* #ECEEEB */
+  --c-on-status-todo-tint: 46 49 47; /* #2E312F */
+
+  --c-priority-high-tint: 252 232 230; /* #FCE8E6 */
+  --c-on-priority-high-tint: 111 29 25; /* #6F1D19 */
+  --c-priority-medium-tint: 254 243 220; /* #FEF3DC */
+  --c-on-priority-medium-tint: 94 58 0; /* #5E3A00 */
+  --c-priority-low-tint: 234 243 236; /* #EAF3EC */
+  --c-on-priority-low-tint: 21 64 50; /* #154032 */
+}
+
+.dark {
+  /* Dark Mode — Deep Sage */
+  --c-primary: 149 211 186; /* #95D3BA */
+  --c-on-primary: 0 56 41; /* #003829 */
+  --c-primary-container: 46 107 86; /* #2E6B56 */
+  --c-on-primary-container: 170 233 206; /* #AAE9CE */
+
+  --c-secondary: 255 182 140; /* #FFB68C */
+  --c-on-secondary: 83 34 0; /* #532200 */
+  --c-secondary-container: 150 68 0; /* #964400 */
+  --c-on-secondary-container: 255 202 172; /* #FFCAAC */
+
+  --c-tertiary: 255 179 174; /* #FFB3AE */
+  --c-on-tertiary: 83 33 30; /* #53211E */
+  --c-tertiary-container: 141 79 75; /* #8D4F4B */
+  --c-on-tertiary-container: 255 209 205; /* #FFD1CD */
+
+  --c-error: 255 180 171; /* #FFB4AB */
+  --c-on-error: 105 0 5; /* #690005 */
+  --c-error-container: 147 0 10; /* #93000A */
+  --c-on-error-container: 255 218 214; /* #FFDAD6 */
+
+  --c-background: 17 20 18; /* #111412 */
+  --c-on-background: 225 227 224; /* #E1E3E0 */
+  --c-surface: 17 20 18; /* #111412 */
+  --c-surface-dim: 17 20 18; /* #111412 */
+  --c-surface-bright: 55 58 56; /* #373A38 */
+  --c-surface-container-lowest: 12 15 13; /* #0C0F0D */
+  --c-surface-container-low: 25 28 26; /* #191C1A */
+  --c-surface-container: 29 32 30; /* #1D201E */
+  --c-surface-container-high: 39 43 41; /* #272B29 */
+  --c-surface-container-highest: 50 53 51; /* #323533 */
+  --c-on-surface: 225 227 224; /* #E1E3E0 */
+  --c-surface-variant: 45 56 50; /* #2D3832 */
+  --c-on-surface-variant: 191 201 195; /* #BFC9C3 */
+  --c-outline: 137 147 141; /* #89938D */
+  --c-outline-variant: 64 73 68; /* #404944 */
+  --c-inverse-surface: 225 227 224; /* #E1E3E0 */
+  --c-inverse-on-surface: 46 49 47; /* #2E312F */
+
+  /* Tinted Status & Priority Pills (Dark) */
+  --c-status-done-tint: 20 56 38;
+  --c-on-status-done-tint: 170 233 206;
+  --c-status-working-tint: 64 42 12;
+  --c-on-status-working-tint: 253 224 176;
+  --c-status-stuck-tint: 69 24 22;
+  --c-on-status-stuck-tint: 255 186 180;
+  --c-status-todo-tint: 44 48 46;
+  --c-on-status-todo-tint: 215 222 218;
+
+  --c-priority-high-tint: 69 24 22;
+  --c-on-priority-high-tint: 255 186 180;
+  --c-priority-medium-tint: 64 44 10;
+  --c-on-priority-medium-tint: 253 224 166;
+  --c-priority-low-tint: 24 56 44;
+  --c-on-priority-low-tint: 170 233 206;
+}
+
+.material-symbols-outlined {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1 !important;
+  box-sizing: content-box;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: middle;
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+}
+
+/* Electron custom titlebar drag regions */
+.app-drag {
+  -webkit-app-region: drag;
+}
+.app-no-drag {
+  -webkit-app-region: no-drag;
+}
+
+/* 2D Fallback Songbird Animations */
+@keyframes bird-bob {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-6px); }
+}
+@keyframes wing-flutter {
+  0%, 100% { transform: rotate(0deg); }
+  30% { transform: rotate(-6deg); }
+  60% { transform: rotate(2deg); }
+}
+@keyframes eye-blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  96% { transform: scaleY(0.1); }
+}
+@keyframes leaf-sway {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(6deg); }
+}
+
+.anim-bird-bob { animation: bird-bob 3.6s ease-in-out infinite; }
+.anim-wing-flutter { animation: wing-flutter 3.6s ease-in-out infinite; }
+.anim-eye-blink { animation: eye-blink 4.5s ease-in-out infinite; }
+.anim-leaf-sway { animation: leaf-sway 4.2s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-bird-bob,
+  .anim-wing-flutter,
+  .anim-eye-blink,
+  .anim-leaf-sway {
+    animation: none !important;
+  }
+}
+
+/* Subtle desktop scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgb(var(--c-outline-variant) / 0.7);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgb(var(--c-outline) / 0.8);
+}
