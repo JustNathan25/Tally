@@ -66,6 +66,7 @@ export function App() {
     return tasks.filter(
       (t) =>
         t.title.toLowerCase().includes(q) ||
+        (t.notes ?? '').toLowerCase().includes(q) ||
         t.group.toLowerCase().includes(q) ||
         t.status.toLowerCase().includes(q) ||
         t.priority.toLowerCase().includes(q),
@@ -167,7 +168,14 @@ export function App() {
                 tasks={searchedTasks}
                 groups={groups}
                 settings={settings}
+                viewYear={viewYear}
+                viewMonth={viewMonth}
                 firstAddInputRef={firstBoardAddInputRef}
+                onChangeMonth={(y, m) => {
+                  setViewYear(y);
+                  setViewMonth(m);
+                }}
+                onJumpToday={handleJumpToday}
                 onAddTask={addTask}
                 onUpdateTask={updateTask}
                 onToggleDone={toggleDone}

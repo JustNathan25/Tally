@@ -29,6 +29,7 @@ interface CalendarViewProps {
   onJumpToday: () => void;
   onAddTask: (input: {
     title: string;
+    notes?: string;
     date: string;
     priority: TaskPriority;
     group: string;
@@ -60,11 +61,14 @@ export function CalendarView({
 }: CalendarViewProps) {
   const todayKey = getTodayKey();
   const [newTitle, setNewTitle] = useState('');
+  const [newNotes, setNewNotes] = useState('');
   const [newPriority, setNewPriority] = useState<TaskPriority>(settings.defaultPriority);
   const [newGroup, setNewGroup] = useState<string>(settings.defaultGroup);
   const [dragOverDate, setDragOverDate] = useState<string | null>(null);
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState('');
+  const [editingNotesId, setEditingNotesId] = useState<string | null>(null);
+  const [editingNotes, setEditingNotes] = useState('');
 
   useEffect(() => {
     setNewPriority(settings.defaultPriority);
@@ -159,11 +163,13 @@ export function CalendarView({
     if (!trimmed) return;
     onAddTask({
       title: trimmed,
+      notes: newNotes.trim(),
       date: selectedDateKey,
       priority: newPriority,
       group: newGroup,
     });
     setNewTitle('');
+    setNewNotes('');
   };
 
   const handleJumpToDate = (dateKey: string) => {
@@ -544,6 +550,39 @@ export function CalendarView({
                               className="bg-transparent border-none p-0 font-mono text-label-sm text-on-surface-variant hover:text-primary focus:ring-0 cursor-pointer"
                             />
                           </div>
+
+                          {editingNotesId === t.id ? (
+                            <textarea
+                              rows={2}
+                              autoFocus
+                              value={editingNotes}
+                              onChange={(e) => setEditingNotes(e.target.value)}
+                              onBlur={() => {
+                                onUpdateTask(t.id, { notes: editingNotes.trim() });
+                                setEditingNotesId(null);
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Escape') setEditingNotesId(null);
+                              }}
+                              placeholder="Add details..."
+                              className="w-full mt-1 px-gutter-xs py-1 rounded-sm bg-surface-container-low border border-primary font-body text-body-sm text-on-surface focus:outline-none"
+                            />
+                          ) : (
+                            <p
+                              onClick={() => {
+                                setEditingNotesId(t.id);
+                                setEditingNotes(t.notes ?? '');
+                              }}
+                              title="Click to edit note details"
+                              className={`mt-0.5 font-body text-body-sm cursor-text break-words whitespace-pre-wrap ${
+                                t.notes
+                                  ? 'text-on-surface-variant'
+                                  : 'text-on-surface-variant/60 italic text-label-sm'
+                              }`}
+                            >
+                              {t.notes || '+ Add note details'}
+                            </p>
+                          )}
                         </div>
                       </div>
 
@@ -604,6 +643,14 @@ export function CalendarView({
               required
               placeholder={`Add task for ${formatShortDate(selectedDateKey)}...`}
               className="w-full px-gutter-md py-gutter-sm rounded bg-surface-container-low border border-outline-variant font-body text-body-md text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent focus:bg-surface-container-lowest transition-colors duration-state-change ease-state-change"
+            />
+            <textarea
+              rows={2}
+              value={newNotes}
+              onChange={(e) => setNewNotes(e.target.value)}
+              placeholder="Optional note details..."
+              aria-label="Optional note details"
+              className="w-full resize-none px-gutter-md py-gutter-xs rounded bg-surface-container-low border border-outline-variant font-body text-body-sm text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent focus:bg-surface-container-lowest transition-colors duration-state-change ease-state-change"
             />
             <div className="flex items-center justify-between gap-gutter-sm">
               <div className="flex items-center gap-gutter-sm min-w-0">

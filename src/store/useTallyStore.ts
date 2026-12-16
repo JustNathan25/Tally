@@ -125,6 +125,7 @@ export function useTallyStore() {
   const addTask = useCallback(
     (input: {
       title: string;
+      notes?: string;
       date: string;
       priority?: TaskPriority;
       group?: string;
@@ -132,6 +133,7 @@ export function useTallyStore() {
     }) => {
       const title = input.title.trim();
       if (!title) return;
+      const notes = input.notes?.trim() ?? '';
       setData((prev) => ({
         ...prev,
         tasks: [
@@ -139,6 +141,7 @@ export function useTallyStore() {
           {
             id: `t-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
             title,
+            ...(notes ? { notes } : {}),
             date: input.date,
             status: input.status ?? 'Not started',
             priority: input.priority ?? prev.settings.defaultPriority,

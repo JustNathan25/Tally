@@ -7,6 +7,7 @@ export type ActiveView = 'welcome' | 'calendar' | 'board' | 'settings';
 export interface Task {
   id: string;
   title: string;
+  notes?: string;
   date: string; // YYYY-MM-DD
   status: TaskStatus;
   priority: TaskPriority;
