@@ -65,16 +65,22 @@ function emitUpdateStatus(state: UpdateStatePayload): void {
 
 function formatUpdateError(err: unknown): string {
   const msg = err instanceof Error ? err.message : String(err ?? 'Unknown error');
-  if (msg.includes('404') || msg.includes('ERR_UPDATER_LATEST_VERSION_NOT_FOUND')) {
-    return 'No published release found yet on the update server.';
+  if (
+    msg.includes('404') ||
+    msg.includes('ERR_UPDATER_LATEST_VERSION_NOT_FOUND') ||
+    msg.includes('No published versions') ||
+    msg.includes('Unable to find latest version') ||
+    msg.includes('latest.yml')
+  ) {
+    return 'No published release found on GitHub yet. Publish a release on JustNathan25/Tally to enable updates.';
   }
   if (msg.includes('ERR_INTERNET_DISCONNECTED') || msg.includes('ENOTFOUND')) {
-    return 'Unable to reach the update server. Check your internet connection.';
+    return 'Unable to reach GitHub. Check your internet connection.';
   }
   if (msg.includes('app-update.yml')) {
     return 'Updates are only available in packaged desktop builds.';
   }
-  return 'Could not check for updates right now.';
+  return `Update check failed: ${msg.split('\n')[0]}`;
 }
 
 function setupAutoUpdater(): void {
