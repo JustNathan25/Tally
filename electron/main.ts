@@ -54,7 +54,6 @@ function saveStoredData(data: unknown): boolean {
 
 let mainWindow: BrowserWindow | null = null;
 let currentUpdateState: UpdateStatePayload = { status: 'idle' };
-let restartAfterDownload = false;
 
 function emitUpdateStatus(state: UpdateStatePayload): void {
   currentUpdateState = state;
@@ -125,19 +124,11 @@ function setupAutoUpdater(): void {
       status: 'downloaded',
       version: info.version,
       percent: 100,
-      message: `Version ${info.version} ready — installing & restarting Tally...`,
+      message: `Version ${info.version} downloaded — click "Restart & update" when you're ready.`,
     });
-    if (restartAfterDownload) {
-      restartAfterDownload = false;
-      setTimeout(() => {
-        // isSilent = true (no installer wizard UI), isForceRunAfter = true (auto-relaunch Tally)
-        autoUpdater.quitAndInstall(true, true);
-      }, 900);
-    }
   });
 
   autoUpdater.on('error', (err) => {
-    restartAfterDownload = false;
     emitUpdateStatus({
       status: 'error',
       message: formatUpdateError(err),
@@ -254,7 +245,6 @@ app.whenReady().then(() => {
   ipcMain.handle('tally:download-and-install-update', async (): Promise<boolean> => {
     if (!app.isPackaged) return false;
     try {
-      restartAfterDownload = true;
       emitUpdateStatus({
         status: 'downloading',
         version: currentUpdateState.version,
@@ -264,7 +254,6 @@ app.whenReady().then(() => {
       await autoUpdater.downloadUpdate();
       return true;
     } catch (err) {
-      restartAfterDownload = false;
       emitUpdateStatus({
         status: 'error',
         message: formatUpdateError(err),

@@ -469,7 +469,7 @@ export function SettingsView({
                 <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
                   restart_alt
                 </span>
-                <span>Restart &amp; install</span>
+                <span>Restart &amp; update</span>
               </button>
             )}
 
