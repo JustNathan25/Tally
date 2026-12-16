@@ -153,6 +153,7 @@ export function useTallyStore() {
       title: string;
       notes?: string;
       date: string;
+      reminderTime?: string;
       priority?: TaskPriority;
       group?: string;
       status?: TaskStatus;
@@ -160,6 +161,7 @@ export function useTallyStore() {
       const title = input.title.trim();
       if (!title) return;
       const notes = input.notes?.trim() ?? '';
+      const reminderTime = input.reminderTime?.trim() ?? '';
       setData((prev) => ({
         ...prev,
         tasks: [
@@ -169,6 +171,7 @@ export function useTallyStore() {
             title,
             ...(notes ? { notes } : {}),
             date: input.date,
+            ...(reminderTime ? { reminderTime } : {}),
             status: input.status ?? 'Not started',
             priority: input.priority ?? prev.settings.defaultPriority,
             group: input.group ?? prev.settings.defaultGroup,

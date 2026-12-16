@@ -9,6 +9,7 @@ export interface Task {
   title: string;
   notes?: string;
   date: string; // YYYY-MM-DD
+  reminderTime?: string; // HH:mm (24-hour)
   status: TaskStatus;
   priority: TaskPriority;
   group: string;
@@ -31,6 +32,22 @@ export interface TallySettings {
   defaultPriority: TaskPriority;
   hasSeenWelcome: boolean;
   autoUpdate: boolean;
+  remindersEnabled: boolean;
+  minimizeToTray: boolean;
+}
+
+export interface ReminderPopupPayload {
+  taskId?: string;
+  title: string;
+  body?: string;
+  meta?: string;
+  date?: string;
+}
+
+export interface ReminderActionPayload {
+  action: 'open' | 'done' | 'snooze';
+  taskId?: string;
+  date?: string;
 }
 
 export type UpdateStatus =
@@ -64,6 +81,8 @@ export interface TallyElectronAPI {
   downloadAndInstallUpdate: () => Promise<boolean>;
   quitAndInstall: () => Promise<void>;
   onUpdateStatus: (callback: (state: UpdateState) => void) => () => void;
+  showReminderPopup: (payload: ReminderPopupPayload) => Promise<void>;
+  onReminderAction: (callback: (payload: ReminderActionPayload) => void) => () => void;
   platform: string;
 }
 
@@ -128,4 +147,6 @@ export const DEFAULT_SETTINGS: TallySettings = {
   defaultPriority: 'Medium',
   hasSeenWelcome: false,
   autoUpdate: false,
+  remindersEnabled: true,
+  minimizeToTray: false,
 };

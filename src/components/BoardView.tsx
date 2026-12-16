@@ -7,7 +7,7 @@ import {
   type TaskPriority,
   type TaskStatus,
 } from '../types';
-import { MONTH_NAMES, formatHumanDate, formatShortDate, getTodayKey, parseDateKey } from '../utils/dates';
+import { MONTH_NAMES, formatHumanDate, formatShortDate, formatTime12h, getTodayKey, parseDateKey } from '../utils/dates';
 
 export type BoardSortOption =
   | 'date-asc'
@@ -29,6 +29,7 @@ interface BoardViewProps {
     title: string;
     notes?: string;
     date: string;
+    reminderTime?: string;
     priority: TaskPriority;
     group: string;
   }) => void;
@@ -110,6 +111,7 @@ export function BoardView({
   const [newTitle, setNewTitle] = useState('');
   const [newNotes, setNewNotes] = useState('');
   const [newDate, setNewDate] = useState(todayKey);
+  const [newReminderTime, setNewReminderTime] = useState('');
   const [newPriority, setNewPriority] = useState<TaskPriority>(settings.defaultPriority);
   const [newGroup, setNewGroup] = useState<string>(settings.defaultGroup);
   const [composeError, setComposeError] = useState('');
@@ -219,6 +221,7 @@ export function BoardView({
       title: finalTitle,
       notes: finalNotes,
       date: targetDate,
+      reminderTime: newReminderTime || undefined,
       priority: newPriority,
       group: targetGroup,
     });
@@ -238,6 +241,7 @@ export function BoardView({
     setComposeError('');
     setNewTitle('');
     setNewNotes('');
+    setNewReminderTime('');
   };
 
   const handleCreateGroup = (e: FormEvent) => {
@@ -538,6 +542,21 @@ export function BoardView({
               aria-label="Due date"
               className="px-gutter-sm py-gutter-xs rounded bg-surface-container-low border border-outline-variant font-mono text-mono-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
             />
+            <label
+              className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-surface-container-low border border-outline-variant text-on-surface-variant"
+              title="Optional desktop reminder popup time"
+            >
+              <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
+                notifications
+              </span>
+              <input
+                type="time"
+                value={newReminderTime}
+                onChange={(e) => setNewReminderTime(e.target.value)}
+                aria-label="Reminder time (optional)"
+                className="bg-transparent border-none p-0 font-mono text-mono-sm text-on-surface focus:ring-0"
+              />
+            </label>
             <select
               aria-label="Priority"
               value={newPriority}
@@ -737,9 +756,18 @@ export function BoardView({
                         </span>
                       </button>
 
-                      <span className="font-mono text-label-sm text-on-surface-variant/70 tabular-nums">
-                        {formatShortDate(t.date)}
-                      </span>
+                      {t.reminderTime ? (
+                        <span className="inline-flex items-center gap-0.5 font-mono text-label-sm text-secondary tabular-nums">
+                          <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
+                            notifications_active
+                          </span>
+                          <span>{formatTime12h(t.reminderTime)}</span>
+                        </span>
+                      ) : (
+                        <span className="font-mono text-label-sm text-on-surface-variant/70 tabular-nums">
+                          {formatShortDate(t.date)}
+                        </span>
+                      )}
                     </div>
                   </div>
                 </article>

@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import type { ActiveView, UpdateState } from './types';
 import { useTallyStore } from './store/useTallyStore';
-import { getTodayKey, parseDateKey } from './utils/dates';
+import { addMinutesToTime, formatTime12h, getTodayKey, parseDateKey } from './utils/dates';
 import { TopBar } from './components/TopBar';
 import { LeftHoverSidebar } from './components/LeftHoverSidebar';
 import { CalendarView } from './components/CalendarView';
@@ -44,16 +44,71 @@ export function App() {
 
   const inspectorInputRef = useRef<HTMLInputElement | null>(null);
   const firstBoardAddInputRef = useRef<HTMLInputElement | null>(null);
+  const notifiedKeysRef = useRef<Set<string>>(new Set());
 
-  // Subscribe to Electron auto-updater events & fetch current app version
+  // Subscribe to Electron auto-updater & reminder popup action events
   useEffect(() => {
     if (!window.tallyAPI) return;
     void window.tallyAPI.getAppVersion().then((v) => setAppVersion(v));
-    const unsubscribe = window.tallyAPI.onUpdateStatus((state) => {
+    const unsubUpdate = window.tallyAPI.onUpdateStatus((state) => {
       setUpdateState(state);
     });
-    return unsubscribe;
-  }, []);
+    const unsubReminder = window.tallyAPI.onReminderAction((payload) => {
+      if (payload.action === 'done' && payload.taskId) {
+        updateTask(payload.taskId, { status: 'Done' });
+      } else if (payload.action === 'snooze' && payload.taskId) {
+        const nowDt = new Date();
+        const nowHHMM = `${String(nowDt.getHours()).padStart(2, '0')}:${String(nowDt.getMinutes()).padStart(2, '0')}`;
+        updateTask(payload.taskId, {
+          date: getTodayKey(),
+          reminderTime: addMinutesToTime(nowHHMM, 10),
+        });
+      } else if (payload.action === 'open' && payload.date) {
+        const dt = parseDateKey(payload.date);
+        setViewYear(dt.getFullYear());
+        setViewMonth(dt.getMonth());
+        setSelectedDateKey(payload.date);
+        setActiveView('calendar');
+      }
+    });
+    return () => {
+      unsubUpdate();
+      unsubReminder();
+    };
+  }, [updateTask]);
+
+  // Background reminder check loop (every 15 seconds)
+  useEffect(() => {
+    if (!isLoaded || !settings.remindersEnabled || !window.tallyAPI) return;
+
+    const checkDueReminders = () => {
+      const nowDt = new Date();
+      const today = getTodayKey();
+      const currentHHMM = `${String(nowDt.getHours()).padStart(2, '0')}:${String(nowDt.getMinutes()).padStart(2, '0')}`;
+
+      for (const task of tasks) {
+        if (task.status === 'Done' || !task.reminderTime) continue;
+        if (task.date !== today || task.reminderTime !== currentHHMM) continue;
+
+        const key = `${task.id}@${task.date}@${task.reminderTime}`;
+        if (notifiedKeysRef.current.has(key)) continue;
+        notifiedKeysRef.current.add(key);
+
+        void window.tallyAPI?.showReminderPopup({
+          taskId: task.id,
+          title: task.title,
+          body: task.notes,
+          meta: `${task.group} · ${task.priority} · ${formatTime12h(task.reminderTime)}`,
+          date: task.date,
+        });
+        break;
+      }
+    };
+
+    checkDueReminders();
+    const timer = window.setInterval(checkDueReminders, 15000);
+    return () => window.clearInterval(timer);
+  }, [isLoaded, settings.remindersEnabled, tasks]);
 
   // Route to Calendar automatically on subsequent launches once loaded
   useEffect(() => {
@@ -223,6 +278,16 @@ export function App() {
                 onQuitAndInstall={() => {
                   if (window.tallyAPI) {
                     void window.tallyAPI.quitAndInstall();
+                  }
+                }}
+                onTestReminderPopup={() => {
+                  if (window.tallyAPI) {
+                    void window.tallyAPI.showReminderPopup({
+                      title: 'Take a quick stretch & review today’s tasks',
+                      body: 'Mini desktop reminders float outside Tally without interrupting your focus.',
+                      meta: 'Personal · Reminder preview',
+                      date: getTodayKey(),
+                    });
                   }
                 }}
                 onClearCompleted={clearCompleted}

@@ -19,6 +19,7 @@ interface SettingsViewProps {
   onCheckForUpdates: () => void;
   onDownloadAndInstallUpdate: () => void;
   onQuitAndInstall: () => void;
+  onTestReminderPopup: () => void;
   onClearCompleted: () => void;
   onResetWorkspace: () => void;
   onOpenWelcome: () => void;
@@ -37,6 +38,7 @@ export function SettingsView({
   onCheckForUpdates,
   onDownloadAndInstallUpdate,
   onQuitAndInstall,
+  onTestReminderPopup,
   onClearCompleted,
   onResetWorkspace,
   onOpenWelcome,
@@ -490,7 +492,83 @@ export function SettingsView({
         </div>
       </section>
 
-      {/* 5. Software Updates */}
+      {/* 5. Reminders & Desktop Popups */}
+      <section
+        aria-label="Reminders and desktop notifications"
+        className="rounded-md bg-surface-container-lowest border border-outline-variant p-gutter-xl flex flex-col gap-gutter-lg"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-gutter-md">
+          <div className="flex flex-col gap-gutter-xs">
+            <h2 className="font-title text-title-md text-on-surface">
+              Reminders &amp; Mini Popups
+            </h2>
+            <p className="font-body text-body-sm text-on-surface-variant">
+              Show a calm floating reminder popup in the corner of your screen when a scheduled task
+              is due.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              onTestReminderPopup();
+              flashSaved('Test reminder sent');
+            }}
+            className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-surface-container-lowest border border-outline-variant font-label text-label-md text-on-surface hover:bg-surface-container-low transition-colors duration-state-change ease-state-change"
+          >
+            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+              notifications_active
+            </span>
+            <span>Test popup</span>
+          </button>
+        </div>
+
+        <div className="divide-y divide-outline-variant">
+          <label className="py-gutter-md flex items-center justify-between gap-gutter-md cursor-pointer">
+            <div className="flex flex-col gap-gutter-xs">
+              <span className="font-label text-label-lg text-on-surface">
+                Desktop reminder popups
+              </span>
+              <span className="font-body text-body-sm text-on-surface-variant">
+                Pop up a mini reminder card outside Tally when a task’s reminder time arrives
+              </span>
+            </div>
+            <input
+              type="checkbox"
+              checked={settings.remindersEnabled}
+              onChange={(e) => {
+                onUpdateSettings({ remindersEnabled: e.target.checked });
+                flashSaved(e.target.checked ? 'Reminders enabled' : 'Reminders muted');
+              }}
+              className="w-4 h-4 rounded border-outline text-primary focus:ring-primary bg-surface-container-low"
+            />
+          </label>
+
+          <label className="py-gutter-md flex items-center justify-between gap-gutter-md cursor-pointer">
+            <div className="flex flex-col gap-gutter-xs">
+              <span className="font-label text-label-lg text-on-surface">
+                Keep Tally in system tray when closed
+              </span>
+              <span className="font-body text-body-sm text-on-surface-variant">
+                Hide to the Windows taskbar tray on close so scheduled reminders keep firing in the
+                background
+              </span>
+            </div>
+            <input
+              type="checkbox"
+              checked={settings.minimizeToTray}
+              onChange={(e) => {
+                onUpdateSettings({ minimizeToTray: e.target.checked });
+                flashSaved(
+                  e.target.checked ? 'System tray mode enabled' : 'System tray mode disabled',
+                );
+              }}
+              className="w-4 h-4 rounded border-outline text-primary focus:ring-primary bg-surface-container-low"
+            />
+          </label>
+        </div>
+      </section>
+
+      {/* 6. Software Updates */}
       <section
         aria-label="Software updates"
         className="rounded-md bg-surface-container-lowest border border-outline-variant p-gutter-xl flex flex-col gap-gutter-lg"

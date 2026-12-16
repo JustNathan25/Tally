@@ -56,3 +56,22 @@ export function formatShortDate(key: string): string {
   const dt = parseDateKey(key);
   return `${SHORT_MONTHS[dt.getMonth()]} ${dt.getDate()}`;
 }
+
+export function formatTime12h(hhmm: string): string {
+  const [hStr, mStr] = hhmm.split(':');
+  const h = Number(hStr);
+  const m = Number(mStr);
+  if (Number.isNaN(h) || Number.isNaN(m)) return hhmm;
+  const suffix = h >= 12 ? 'PM' : 'AM';
+  const hour12 = h % 12 === 0 ? 12 : h % 12;
+  return `${hour12}:${String(m).padStart(2, '0')} ${suffix}`;
+}
+
+export function addMinutesToTime(hhmm: string, minutesToAdd: number): string {
+  const [hStr, mStr] = hhmm.split(':');
+  const total = Number(hStr) * 60 + Number(mStr) + minutesToAdd;
+  const wrapped = ((total % 1440) + 1440) % 1440;
+  const h = Math.floor(wrapped / 60);
+  const m = wrapped % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}

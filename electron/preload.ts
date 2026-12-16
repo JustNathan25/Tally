@@ -17,5 +17,15 @@ contextBridge.exposeInMainWorld('tallyAPI', {
       ipcRenderer.removeListener('tally:update-status', listener);
     };
   },
+  showReminderPopup: (payload: unknown) => ipcRenderer.invoke('tally:show-reminder-popup', payload),
+  onReminderAction: (callback: (payload: unknown) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, payload: unknown) => {
+      callback(payload);
+    };
+    ipcRenderer.on('tally:reminder-action', listener);
+    return () => {
+      ipcRenderer.removeListener('tally:reminder-action', listener);
+    };
+  },
   platform: process.platform,
 });

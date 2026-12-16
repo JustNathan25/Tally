@@ -31,6 +31,7 @@ interface CalendarViewProps {
     title: string;
     notes?: string;
     date: string;
+    reminderTime?: string;
     priority: TaskPriority;
     group: string;
   }) => void;
@@ -62,6 +63,7 @@ export function CalendarView({
   const todayKey = getTodayKey();
   const [newTitle, setNewTitle] = useState('');
   const [newNotes, setNewNotes] = useState('');
+  const [newReminderTime, setNewReminderTime] = useState('');
   const [newPriority, setNewPriority] = useState<TaskPriority>(settings.defaultPriority);
   const [newGroup, setNewGroup] = useState<string>(settings.defaultGroup);
   const [dragOverDate, setDragOverDate] = useState<string | null>(null);
@@ -165,11 +167,13 @@ export function CalendarView({
       title: trimmed,
       notes: newNotes.trim(),
       date: selectedDateKey,
+      reminderTime: newReminderTime || undefined,
       priority: newPriority,
       group: newGroup,
     });
     setNewTitle('');
     setNewNotes('');
+    setNewReminderTime('');
   };
 
   const handleJumpToDate = (dateKey: string) => {
@@ -549,6 +553,28 @@ export function CalendarView({
                               }}
                               className="bg-transparent border-none p-0 font-mono text-label-sm text-on-surface-variant hover:text-primary focus:ring-0 cursor-pointer"
                             />
+                            <label
+                              className="inline-flex items-center gap-0.5 text-on-surface-variant hover:text-primary cursor-pointer"
+                              title="Set reminder time"
+                            >
+                              <span
+                                className="material-symbols-outlined text-[13px]"
+                                aria-hidden="true"
+                              >
+                                notifications
+                              </span>
+                              <input
+                                type="time"
+                                value={t.reminderTime ?? ''}
+                                aria-label="Reminder time"
+                                onChange={(e) =>
+                                  onUpdateTask(t.id, {
+                                    reminderTime: e.target.value || undefined,
+                                  })
+                                }
+                                className="bg-transparent border-none p-0 font-mono text-label-sm text-on-surface-variant focus:ring-0 cursor-pointer w-[74px]"
+                              />
+                            </label>
                           </div>
 
                           {editingNotesId === t.id ? (
@@ -652,6 +678,24 @@ export function CalendarView({
               aria-label="Optional note details"
               className="w-full resize-none px-gutter-md py-gutter-xs rounded bg-surface-container-low border border-outline-variant font-body text-body-sm text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent focus:bg-surface-container-lowest transition-colors duration-state-change ease-state-change"
             />
+            <div className="flex items-center gap-gutter-sm">
+              <label className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-surface-container-low border border-outline-variant text-on-surface-variant">
+                <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
+                  notifications
+                </span>
+                <input
+                  type="time"
+                  value={newReminderTime}
+                  onChange={(e) => setNewReminderTime(e.target.value)}
+                  aria-label="Reminder time (optional)"
+                  title="Optional reminder popup time"
+                  className="bg-transparent border-none p-0 font-mono text-mono-sm text-on-surface focus:ring-0"
+                />
+              </label>
+              <span className="font-body text-label-sm text-on-surface-variant">
+                Optional reminder time
+              </span>
+            </div>
             <div className="flex items-center justify-between gap-gutter-sm">
               <div className="flex items-center gap-gutter-sm min-w-0">
                 <select
