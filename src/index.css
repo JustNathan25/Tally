@@ -131,14 +131,6 @@
   font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
 }
 
-/* Electron custom titlebar drag regions */
-.app-drag {
-  -webkit-app-region: drag;
-}
-.app-no-drag {
-  -webkit-app-region: no-drag;
-}
-
 /* 2D Fallback Songbird Animations */
 @keyframes bird-bob {
   0%, 100% { transform: translateY(0px); }

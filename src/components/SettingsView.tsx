@@ -20,7 +20,7 @@ interface SettingsViewProps {
   onDownloadAndInstallUpdate: () => void;
   onQuitAndInstall: () => void;
   onClearCompleted: () => void;
-  onResetSampleData: () => void;
+  onResetWorkspace: () => void;
   onOpenWelcome: () => void;
 }
 
@@ -38,7 +38,7 @@ export function SettingsView({
   onDownloadAndInstallUpdate,
   onQuitAndInstall,
   onClearCompleted,
-  onResetSampleData,
+  onResetWorkspace,
   onOpenWelcome,
 }: SettingsViewProps) {
   const [savedMessage, setSavedMessage] = useState('Preferences saved');
@@ -638,7 +638,7 @@ export function SettingsView({
           <button
             type="button"
             onClick={() => {
-              onResetSampleData();
+              onResetWorkspace();
               flashSaved('Workspace reset');
             }}
             className="px-gutter-md py-gutter-sm rounded bg-error-container text-on-error-container font-label text-label-md hover:opacity-90 transition-opacity duration-state-change ease-state-change"

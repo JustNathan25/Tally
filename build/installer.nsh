@@ -78,7 +78,6 @@
   Var RadioPrimary
   Var RadioSecondary
   Var RadioUninstall
-  Var ActionMode
 
   !macro customWelcomePage
     !insertmacro MUI_PAGE_WELCOME
@@ -181,7 +180,6 @@
 
       ; Select recommended option by default
       ${NSD_Check} $RadioPrimary
-      StrCpy $ActionMode "primary"
 
       nsDialogs::Show
     FunctionEnd
@@ -189,7 +187,6 @@
     Function ExistingInstallPageLeave
       ${NSD_GetState} $RadioUninstall $0
       ${If} $0 == ${BST_CHECKED}
-        StrCpy $ActionMode "uninstall"
         ${If} $ExistingUninstallStr != ""
           Exec $ExistingUninstallStr
           Quit
@@ -197,13 +194,6 @@
           MessageBox MB_OK|MB_ICONINFORMATION "Could not locate the Tally uninstaller. You can uninstall Tally from Windows Settings > Installed apps."
           Abort
         ${EndIf}
-      ${EndIf}
-
-      ${NSD_GetState} $RadioSecondary $0
-      ${If} $0 == ${BST_CHECKED}
-        StrCpy $ActionMode "secondary"
-      ${Else}
-        StrCpy $ActionMode "primary"
       ${EndIf}
     FunctionEnd
   !macroend

@@ -47,12 +47,6 @@ export function parseDateKey(key: string): Date {
   return new Date(y, m - 1, d);
 }
 
-export function addDaysToKey(key: string, offsetDays: number): string {
-  const dt = parseDateKey(key);
-  dt.setDate(dt.getDate() + offsetDays);
-  return dateToKey(dt);
-}
-
 export function formatHumanDate(key: string): string {
   const dt = parseDateKey(key);
   return `${SHORT_DAYS[dt.getDay()]}, ${SHORT_MONTHS[dt.getMonth()]} ${dt.getDate()}`;

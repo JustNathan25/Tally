@@ -1,13 +1,16 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import type { ActiveView, UpdateState } from './types';
 import { useTallyStore } from './store/useTallyStore';
 import { getTodayKey, parseDateKey } from './utils/dates';
-import { WelcomeScreen } from './components/WelcomeScreen';
 import { TopBar } from './components/TopBar';
 import { LeftHoverSidebar } from './components/LeftHoverSidebar';
 import { CalendarView } from './components/CalendarView';
 import { BoardView } from './components/BoardView';
 import { SettingsView } from './components/SettingsView';
+
+const WelcomeScreen = lazy(() =>
+  import('./components/WelcomeScreen').then((m) => ({ default: m.WelcomeScreen })),
+);
 
 export function App() {
   const {
@@ -26,7 +29,7 @@ export function App() {
     deleteGroup,
     updateSettings,
     clearCompleted,
-    resetSampleData,
+    resetWorkspace,
   } = useTallyStore();
 
   const now = new Date();
@@ -105,16 +108,18 @@ export function App() {
 
   if (activeView === 'welcome') {
     return (
-      <WelcomeScreen
-        themeMode={settings.themeMode}
-        onToggleTheme={() =>
-          updateSettings({ themeMode: settings.themeMode === 'dark' ? 'light' : 'dark' })
-        }
-        onEnterWorkspace={() => {
-          updateSettings({ hasSeenWelcome: true });
-          setActiveView('calendar');
-        }}
-      />
+      <Suspense fallback={<div className="min-h-screen bg-background" />}>
+        <WelcomeScreen
+          themeMode={settings.themeMode}
+          onToggleTheme={() =>
+            updateSettings({ themeMode: settings.themeMode === 'dark' ? 'light' : 'dark' })
+          }
+          onEnterWorkspace={() => {
+            updateSettings({ hasSeenWelcome: true });
+            setActiveView('calendar');
+          }}
+        />
+      </Suspense>
     );
   }
 
@@ -221,7 +226,7 @@ export function App() {
                   }
                 }}
                 onClearCompleted={clearCompleted}
-                onResetSampleData={resetSampleData}
+                onResetWorkspace={resetWorkspace}
                 onOpenWelcome={() => setActiveView('welcome')}
               />
             )}

@@ -4,8 +4,8 @@ A calm, local-first personal desktop task tracker for Windows combining a month 
 
 ## Features
 
-- **Calendar & Day Inspector** — 7-column month grid (Sunday or Monday start), drag-and-drop task rescheduling across days, Upcoming Tasks strip, and a sticky Day Task Inspector with inline editing.
-- **Structured Task Board** — Grouped tables (`Launch`, `Product`, `Life Admin` + custom groups) with status filter tabs, click-to-cycle status & priority pills, inline quick-add, and clickable due dates that jump to the calendar.
+- **Calendar & Day Inspector** — 7-column month grid (Sunday or Monday start), drag-and-drop task rescheduling across days, Upcoming Tasks strip, and a sticky Day Task Inspector with inline title and note editing.
+- **Monthly Note Board** — Rich note cards for the selected month showing task details, status & priority pills, custom personal categories (`Personal`, `Work`, `Study`, `Errands` + custom categories), status/category filters, and sorting by Date, Priority, or Status.
 - **Warm Sage & Stone Theming** — Light (`Warm Stone`) and Dark (`Deep Sage`) modes, 4 curated color presets, plus live Primary, Secondary, and Accent custom color pickers.
 - **Interactive 3D Welcome Screen** — Matte-clay Forest Songbird built with Three.js (cursor tracking, blinking, click reaction) with an animated 2D SVG fallback.
 - **Local-First Windows Storage** — Tasks and preferences are saved privately to `%APPDATA%\tally\tally-data.json`.

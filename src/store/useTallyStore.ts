@@ -273,7 +273,7 @@ export function useTallyStore() {
     }));
   }, []);
 
-  const resetSampleData = useCallback(() => {
+  const resetWorkspace = useCallback(() => {
     setData((prev) => ({
       ...prev,
       groups: [...DEFAULT_GROUPS],
@@ -301,6 +301,6 @@ export function useTallyStore() {
     deleteGroup,
     updateSettings,
     clearCompleted,
-    resetSampleData,
+    resetWorkspace,
   };
 }
