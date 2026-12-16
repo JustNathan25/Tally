@@ -7,7 +7,7 @@ import {
   type TaskPriority,
   type TaskStatus,
 } from '../types';
-import { MONTH_NAMES, formatHumanDate, formatShortDate, getTodayKey } from '../utils/dates';
+import { MONTH_NAMES, formatHumanDate, formatShortDate, getTodayKey, parseDateKey } from '../utils/dates';
 
 export type BoardSortOption =
   | 'date-asc'
@@ -112,6 +112,7 @@ export function BoardView({
   const [newDate, setNewDate] = useState(todayKey);
   const [newPriority, setNewPriority] = useState<TaskPriority>(settings.defaultPriority);
   const [newGroup, setNewGroup] = useState<string>(settings.defaultGroup);
+  const [composeError, setComposeError] = useState('');
 
   // Inline card editing state
   const [editingTitleId, setEditingTitleId] = useState<string | null>(null);
@@ -128,12 +129,14 @@ export function BoardView({
   }, [settings.defaultPriority]);
 
   useEffect(() => {
-    if (groups.includes(settings.defaultGroup)) {
+    if (groupFilter !== 'ALL' && groups.includes(groupFilter)) {
+      setNewGroup(groupFilter);
+    } else if (groups.includes(settings.defaultGroup)) {
       setNewGroup(settings.defaultGroup);
     } else if (groups.length > 0) {
       setNewGroup(groups[0]);
     }
-  }, [settings.defaultGroup, groups]);
+  }, [settings.defaultGroup, groups, groupFilter]);
 
   // Keep quick-add default date aligned to the viewed month
   useEffect(() => {
@@ -191,15 +194,48 @@ export function BoardView({
 
   const handleQuickAddSubmit = (e: FormEvent) => {
     e.preventDefault();
-    const title = newTitle.trim();
-    if (!title) return;
+    const rawTitle = newTitle.trim();
+    const rawNotes = newNotes.trim();
+
+    if (!rawTitle && !rawNotes) {
+      setComposeError('Enter a title or note details first.');
+      firstAddInputRef.current?.focus();
+      return;
+    }
+
+    // Allow pinning a note even if the user only typed in the details box
+    let finalTitle = rawTitle;
+    let finalNotes = rawNotes;
+    if (!finalTitle && finalNotes) {
+      const lines = finalNotes.split(/\r?\n/);
+      finalTitle = lines[0].slice(0, 80);
+      finalNotes = lines.slice(1).join('\n').trim();
+    }
+
+    const targetDate = newDate || todayKey;
+    const targetGroup = newGroup || groups[0] || 'Launch';
+
     onAddTask({
-      title,
-      notes: newNotes.trim(),
-      date: newDate || todayKey,
+      title: finalTitle,
+      notes: finalNotes,
+      date: targetDate,
       priority: newPriority,
-      group: newGroup,
+      group: targetGroup,
     });
+
+    // Ensure the newly pinned note is immediately visible on the board
+    if (statusFilter !== 'ALL' && statusFilter !== 'Not started') {
+      setStatusFilter('ALL');
+    }
+    if (groupFilter !== 'ALL' && groupFilter !== targetGroup) {
+      setGroupFilter('ALL');
+    }
+    if (scope === 'month' && !targetDate.startsWith(monthPrefix)) {
+      const dt = parseDateKey(targetDate);
+      onChangeMonth(dt.getFullYear(), dt.getMonth());
+    }
+
+    setComposeError('');
     setNewTitle('');
     setNewNotes('');
   };
@@ -457,7 +493,10 @@ export function BoardView({
               ref={firstAddInputRef}
               type="text"
               value={newTitle}
-              onChange={(e) => setNewTitle(e.target.value)}
+              onChange={(e) => {
+                setNewTitle(e.target.value);
+                if (composeError) setComposeError('');
+              }}
               placeholder={`Add a note or task for ${MONTH_NAMES[viewMonth]}...`}
               aria-label="New note title"
               className="flex-1 min-w-[220px] bg-transparent border-none p-0 font-title text-title-md text-on-surface placeholder:text-on-surface-variant focus:ring-0 focus:outline-none"
@@ -476,11 +515,20 @@ export function BoardView({
           <textarea
             rows={2}
             value={newNotes}
-            onChange={(e) => setNewNotes(e.target.value)}
+            onChange={(e) => {
+              setNewNotes(e.target.value);
+              if (composeError) setComposeError('');
+            }}
             placeholder="Add details, notes, or context (optional)..."
             aria-label="New note details"
             className="w-full resize-none rounded bg-surface-container-low border border-outline-variant/70 px-gutter-md py-gutter-sm font-body text-body-sm text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
           />
+
+          {composeError && (
+            <p className="font-label text-label-md text-error" role="alert">
+              {composeError}
+            </p>
+          )}
 
           <div className="flex flex-wrap items-center gap-gutter-sm pt-gutter-xs">
             <input
