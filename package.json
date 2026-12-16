@@ -1,6 +1,6 @@
 {
   "name": "tally",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Tally — A calm, structured personal desktop task tracker for Windows.",
   "main": "dist-electron/main.cjs",
   "author": "Tally",
@@ -55,6 +55,12 @@
       "dist/**/*",
       "dist-electron/**/*",
       "build/icon.ico"
+    ],
+    "extraResources": [
+      {
+        "from": "build/icon.ico",
+        "to": "icon.ico"
+      }
     ],
     "win": {
       "icon": "build/icon.ico",

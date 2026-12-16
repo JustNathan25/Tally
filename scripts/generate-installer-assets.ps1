@@ -16,80 +16,148 @@ function New-RoundedRectPath {
     return $path
 }
 
-function Draw-TallyMark {
+function Draw-TallyBirdMark {
     param(
         [System.Drawing.Graphics]$G,
         [float]$X,
         [float]$Y,
         [float]$Size,
-        [System.Drawing.Color]$BgColor,
-        [System.Drawing.Color]$AccentColor
+        [System.Drawing.Color]$BgColor
     )
-    $radius = $Size * 0.22
+    $radius = $Size * 0.24
     $bgPath = New-RoundedRectPath -X $X -Y $Y -W $Size -H $Size -R $radius
-    $bgBrush = New-Object System.Drawing.SolidBrush($BgColor)
+
+    # Subtle vertical gradient on badge
+    $rectF = New-Object System.Drawing.RectangleF($X, $Y, $Size, $Size)
+    $bgDark = [System.Drawing.Color]::FromArgb(
+        [Math]::Max(0, $BgColor.R - 6),
+        [Math]::Max(0, $BgColor.G - 18),
+        [Math]::Max(0, $BgColor.B - 14)
+    )
+    $bgBrush = New-Object System.Drawing.Drawing2D.LinearGradientBrush($rectF, $BgColor, $bgDark, 120)
     $G.FillPath($bgBrush, $bgPath)
 
-    # Subtle inner border
-    $innerPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(40, 255, 255, 255), [Math]::Max(1, $Size * 0.02))
+    # Subtle inner highlight ring
+    $innerPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(42, 255, 255, 255), [Math]::Max(1, $Size * 0.02))
     $G.DrawPath($innerPen, $bgPath)
 
-    # Calendar frame inside badge
-    $pad = $Size * 0.22
-    $cw = $Size - ($pad * 2)
-    $ch = $Size - ($pad * 2)
-    $cx = $X + $pad
-    $cy = $Y + $pad + ($Size * 0.03)
-    $cr = $Size * 0.09
-    $calPath = New-RoundedRectPath -X $cx -Y $cy -W $cw -H ($ch * 0.94) -R $cr
-    $whiteBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(248, 250, 246))
-    $G.FillPath($whiteBrush, $calPath)
-
-    # Calendar top bar
-    $barH = $ch * 0.27
-    $barClip = New-Object System.Drawing.RectangleF($cx, $cy, $cw, $barH)
+    # Save & scale a 100x100 coordinate space inside the badge
     $state = $G.Save()
-    $G.SetClip($calPath)
-    $mintBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(149, 211, 186))
-    $G.FillRectangle($mintBrush, $barClip)
+    $G.TranslateTransform($X, $Y)
+    $s = $Size / 100.0
+    $G.ScaleTransform($s, $s)
+
+    # Colors for the 2D Forest Songbird (crisp contrast against deep forest sage badge)
+    $cWarmStone   = [System.Drawing.Color]::FromArgb(248, 250, 246) # #F8FAF6
+    $cMint        = [System.Drawing.Color]::FromArgb(149, 211, 186) # #95D3BA
+    $cMintLight   = [System.Drawing.Color]::FromArgb(178, 236, 212) # #B2ECD4
+    $cSageBody    = [System.Drawing.Color]::FromArgb(56, 132, 106)  # #38846A
+    $cDeepSage    = [System.Drawing.Color]::FromArgb(16, 83, 63)    # #10533F
+    $cTerracotta  = [System.Drawing.Color]::FromArgb(224, 122, 58)  # #E07A3A
+    $cBeak        = [System.Drawing.Color]::FromArgb(242, 169, 59)  # #F2A93B
+    $cInk         = [System.Drawing.Color]::FromArgb(25, 28, 26)    # #191C1A
+
+    # Perch branch
+    $branchPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(180, 149, 211, 186), 3.6)
+    $branchPen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
+    $branchPen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
+    $G.DrawLine($branchPen, 16, 78, 84, 75)
+
+    # Small leaf on branch right
+    $leafPath = New-Object System.Drawing.Drawing2D.GraphicsPath
+    $leafPath.AddBezier(74, 75, 78, 66, 87, 65, 88, 72)
+    $leafPath.AddBezier(88, 72, 84, 77, 77, 77, 74, 75)
+    $leafBrush = New-Object System.Drawing.SolidBrush($cMint)
+    $G.FillPath($leafBrush, $leafPath)
+
+    # Tiny legs
+    $legPen = New-Object System.Drawing.Pen($cWarmStone, 2.4)
+    $legPen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
+    $legPen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
+    $G.DrawLine($legPen, 46, 68, 45, 76)
+    $G.DrawLine($legPen, 55, 68, 56, 76)
+
+    # Tail feathers (left)
+    $tailPath = New-Object System.Drawing.Drawing2D.GraphicsPath
+    $tailPts = @(
+        (New-Object System.Drawing.PointF(30, 54)),
+        (New-Object System.Drawing.PointF(12, 43)),
+        (New-Object System.Drawing.PointF(17, 55)),
+        (New-Object System.Drawing.PointF(11, 61)),
+        (New-Object System.Drawing.PointF(30, 62))
+    )
+    $tailPath.AddPolygon($tailPts)
+    $tailBrush = New-Object System.Drawing.SolidBrush($cMint)
+    $G.FillPath($tailBrush, $tailPath)
+
+    # Plump Songbird Body (Warm Stone / Mint-tinted silhouette for instant readability at 16px-256px)
+    $bodyPath = New-Object System.Drawing.Drawing2D.GraphicsPath
+    $bodyPath.AddBezier(26, 55, 26, 31, 44, 20, 61, 23)
+    $bodyPath.AddBezier(61, 23, 74, 26, 79, 38, 76, 52)
+    $bodyPath.AddBezier(76, 52, 72, 67, 56, 72, 41, 70)
+    $bodyPath.AddBezier(41, 70, 31, 68, 26, 62, 26, 55)
+    $bodyPath.CloseFigure()
+    $bodyBrush = New-Object System.Drawing.SolidBrush($cWarmStone)
+    $G.FillPath($bodyBrush, $bodyPath)
+
+    # Little crest tuft on head
+    $crestPath = New-Object System.Drawing.Drawing2D.GraphicsPath
+    $crestPath.AddBezier(50, 23, 47, 14, 55, 13, 59, 22)
+    $crestPath.CloseFigure()
+    $G.FillPath($bodyBrush, $crestPath)
+
+    # Warm Terracotta Breast (clipped cleanly inside body)
+    $bodyState = $G.Save()
+    $G.SetClip($bodyPath)
+    $breastBrush = New-Object System.Drawing.SolidBrush($cTerracotta)
+    $G.FillEllipse($breastBrush, 47, 42, 34, 30)
+    $G.Restore($bodyState)
+
+    # Folded Sage Wing with Mint Highlight
+    $wingPath = New-Object System.Drawing.Drawing2D.GraphicsPath
+    $wingPath.AddBezier(32, 48, 34, 37, 48, 36, 56, 43)
+    $wingPath.AddBezier(56, 43, 57, 53, 47, 61, 35, 59)
+    $wingPath.AddBezier(35, 59, 31, 56, 31, 52, 32, 48)
+    $wingPath.CloseFigure()
+    $wingBrush = New-Object System.Drawing.SolidBrush($cSageBody)
+    $G.FillPath($wingBrush, $wingPath)
+
+    $wingStripePen = New-Object System.Drawing.Pen($cMintLight, 2.5)
+    $wingStripePen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
+    $wingStripePen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
+    $G.DrawBezier($wingStripePen, 37, 47, 42, 43, 48, 43, 52, 46)
+
+    # Sculpted Amber Beak (right)
+    $beakPath = New-Object System.Drawing.Drawing2D.GraphicsPath
+    $beakPts = @(
+        (New-Object System.Drawing.PointF(74, 35)),
+        (New-Object System.Drawing.PointF(88, 39.5)),
+        (New-Object System.Drawing.PointF(74, 44.5))
+    )
+    $beakPath.AddPolygon($beakPts)
+    $beakBrush = New-Object System.Drawing.SolidBrush($cBeak)
+    $G.FillPath($beakBrush, $beakPath)
+
+    # Expressive Eye + White Catchlight
+    $eyeBrush = New-Object System.Drawing.SolidBrush($cInk)
+    $G.FillEllipse($eyeBrush, 60.5, 31.5, 7.2, 7.2)
+    $whiteBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::White)
+    $G.FillEllipse($whiteBrush, 64.2, 32.8, 2.3, 2.3)
+
     $G.Restore($state)
 
-    # Two calendar rings at top
-    $ringW = $Size * 0.065
-    $ringH = $Size * 0.13
-    $ringY = $cy - ($ringH * 0.45)
-    $ringBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(248, 250, 246))
-    $ring1 = New-RoundedRectPath -X ($cx + $cw * 0.24 - $ringW / 2) -Y $ringY -W $ringW -H $ringH -R ($ringW / 2)
-    $ring2 = New-RoundedRectPath -X ($cx + $cw * 0.76 - $ringW / 2) -Y $ringY -W $ringW -H $ringH -R ($ringW / 2)
-    $G.FillPath($ringBrush, $ring1)
-    $G.FillPath($ringBrush, $ring2)
-
-    # Minimalist task grid lines + terracotta today dot
-    $linePen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(16, 83, 63), [Math]::Max(1.5, $Size * 0.055))
-    $linePen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
-    $linePen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
-
-    $row1Y = $cy + $ch * 0.48
-    $row2Y = $cy + $ch * 0.70
-    $G.DrawLine($linePen, $cx + $cw * 0.20, $row1Y, $cx + $cw * 0.56, $row1Y)
-    $G.DrawLine($linePen, $cx + $cw * 0.20, $row2Y, $cx + $cw * 0.78, $row2Y)
-
-    # Terracotta status dot on row 1 right
-    $dotSize = $Size * 0.115
-    $dotBrush = New-Object System.Drawing.SolidBrush($AccentColor)
-    $G.FillEllipse($dotBrush, $cx + $cw * 0.67, $row1Y - $dotSize / 2, $dotSize, $dotSize)
-
     $bgBrush.Dispose(); $bgPath.Dispose(); $innerPen.Dispose()
-    $calPath.Dispose(); $whiteBrush.Dispose(); $mintBrush.Dispose()
-    $ringBrush.Dispose(); $ring1.Dispose(); $ring2.Dispose()
-    $linePen.Dispose(); $dotBrush.Dispose()
+    $branchPen.Dispose(); $leafPath.Dispose(); $leafBrush.Dispose(); $legPen.Dispose()
+    $tailPath.Dispose(); $tailBrush.Dispose(); $bodyPath.Dispose(); $bodyBrush.Dispose()
+    $crestPath.Dispose(); $breastBrush.Dispose(); $wingPath.Dispose(); $wingBrush.Dispose()
+    $wingStripePen.Dispose(); $beakPath.Dispose(); $beakBrush.Dispose()
+    $eyeBrush.Dispose(); $whiteBrush.Dispose()
 }
 
 # Colors — Warm Sage & Stone
 $cForestSage   = [System.Drawing.Color]::FromArgb(16, 83, 63)    # #10533F
 $cDeepSage     = [System.Drawing.Color]::FromArgb(12, 62, 47)    # #0C3E2F
 $cSageMid      = [System.Drawing.Color]::FromArgb(46, 107, 86)   # #2E6B56
-$cMint         = [System.Drawing.Color]::FromArgb(149, 211, 186) # #95D3BA
 $cTerracotta   = [System.Drawing.Color]::FromArgb(217, 119, 54)  # #D97736
 $cWarmStone    = [System.Drawing.Color]::FromArgb(248, 250, 246) # #F8FAF6
 $cStoneLow     = [System.Drawing.Color]::FromArgb(236, 238, 235) # #ECEEEB
@@ -108,8 +176,8 @@ foreach ($sz in $sizes) {
     $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
     $g.Clear([System.Drawing.Color]::Transparent)
 
-    $margin = [Math]::Max(1, [int]($sz * 0.04))
-    Draw-TallyMark -G $g -X $margin -Y $margin -Size ($sz - $margin * 2) -BgColor $cForestSage -AccentColor $cTerracotta
+    $margin = [Math]::Max(1, [int]($sz * 0.03))
+    Draw-TallyBirdMark -G $g -X $margin -Y $margin -Size ($sz - $margin * 2) -BgColor $cForestSage
     $g.Dispose()
 
     if ($sz -eq 256) {
@@ -127,7 +195,6 @@ foreach ($sz in $sizes) {
 $icoPath = Join-Path $buildDir 'icon.ico'
 $fs = [System.IO.File]::Create($icoPath)
 $bw = New-Object System.IO.BinaryWriter($fs)
-# ICONDIR header
 $bw.Write([UInt16]0)
 $bw.Write([UInt16]1)
 $bw.Write([UInt16]$pngStreams.Count)
@@ -153,7 +220,6 @@ $bw.Close()
 $fs.Close()
 Write-Host "Created $icoPath and icon.png"
 
-# Helper to save 24-bit BMP (NSIS MUI2 requirement)
 function Save-Bmp24 {
     param([System.Drawing.Bitmap]$Source, [string]$Path)
     $bmp24 = New-Object System.Drawing.Bitmap($Source.Width, $Source.Height, [System.Drawing.Imaging.PixelFormat]::Format24bppRgb)
@@ -164,7 +230,7 @@ function Save-Bmp24 {
     $bmp24.Dispose()
 }
 
-# 2. Generate NSIS Installer Sidebar (164x314, 24-bit BMP)
+# 2. Generate NSIS Installer & Uninstaller Sidebars (164x314, 24-bit BMP)
 function Create-SidebarBmp {
     param([string]$OutPath, [bool]$IsUninstaller)
     $w = 164; $h = 314
@@ -182,24 +248,21 @@ function Create-SidebarBmp {
     $g.FillRectangle($grad, $rect)
     $grad.Dispose()
 
-    # Subtle architectural calendar grid lines in background
     $gridColor = if ($IsUninstaller) { [System.Drawing.Color]::FromArgb(45, 112, 121, 116) } else { [System.Drawing.Color]::FromArgb(26, 255, 255, 255) }
     $gridPen = New-Object System.Drawing.Pen($gridColor, 1)
     for ($gx = 24; $gx -lt $w; $gx += 28) { $g.DrawLine($gridPen, $gx, 0, $gx, $h) }
     for ($gy = 24; $gy -lt $h; $gy += 28) { $g.DrawLine($gridPen, 0, $gy, $w, $gy) }
     $gridPen.Dispose()
 
-    # Soft decorative organic glow circle
     $glowColor = if ($IsUninstaller) { [System.Drawing.Color]::FromArgb(28, 153, 71, 3) } else { [System.Drawing.Color]::FromArgb(38, 149, 211, 186) }
     $glowBrush = New-Object System.Drawing.SolidBrush($glowColor)
     $g.FillEllipse($glowBrush, -36, 178, 180, 180)
     $glowBrush.Dispose()
 
-    # Tally Brand Icon
+    # Tally 2D Bird Brand Icon
     $markBg = if ($IsUninstaller) { $cForestSage } else { $cSageMid }
-    Draw-TallyMark -G $g -X 22 -Y 28 -Size 46 -BgColor $markBg -AccentColor $cTerracotta
+    Draw-TallyBirdMark -G $g -X 22 -Y 26 -Size 50 -BgColor $markBg
 
-    # Brand Name & Tagline
     $titleFont = New-Object System.Drawing.Font('Segoe UI Semibold', 18, [System.Drawing.FontStyle]::Bold)
     $subFont   = New-Object System.Drawing.Font('Segoe UI', 8.5, [System.Drawing.FontStyle]::Regular)
     $pillFont  = New-Object System.Drawing.Font('Segoe UI Semibold', 7.5, [System.Drawing.FontStyle]::Bold)
@@ -207,17 +270,16 @@ function Create-SidebarBmp {
     $titleBrush = New-Object System.Drawing.SolidBrush($(if ($IsUninstaller) { $cInk } else { $cWarmStone }))
     $subBrush   = New-Object System.Drawing.SolidBrush($(if ($IsUninstaller) { $cMutedInk } else { [System.Drawing.Color]::FromArgb(205, 233, 220) }))
 
-    $g.DrawString('Tally', $titleFont, $titleBrush, 20, 84)
+    $g.DrawString('Tally', $titleFont, $titleBrush, 20, 86)
     $subtitle = if ($IsUninstaller) { "Personal Task Tracker`nUninstall Assistant" } else { "Calm personal`ncalendar & task board" }
-    $g.DrawString($subtitle, $subFont, $subBrush, 22, 118)
+    $g.DrawString($subtitle, $subFont, $subBrush, 22, 120)
 
-    # Mini status pills motif (echoing Tally's board UI)
     $pills = @(
         @('Working on it', [System.Drawing.Color]::FromArgb(184, 107, 17)),
         @('Done',          [System.Drawing.Color]::FromArgb(30, 123, 78)),
         @('Local mode',    [System.Drawing.Color]::FromArgb(87, 96, 92))
     )
-    $py = 186
+    $py = 188
     foreach ($p in $pills) {
         $pPath = New-RoundedRectPath -X 22 -Y $py -W 84 -H 20 -R 5
         $pBrush = New-Object System.Drawing.SolidBrush($p[1])
@@ -228,12 +290,10 @@ function Create-SidebarBmp {
         $py += 27
     }
 
-    # Bottom accent bar
     $barBrush = New-Object System.Drawing.SolidBrush($cTerracotta)
     $g.FillRectangle($barBrush, 0, $h - 4, $w, 4)
     $barBrush.Dispose()
 
-    # Right hairline divider
     $divPen = New-Object System.Drawing.Pen($cOutline, 1)
     $g.DrawLine($divPen, $w - 1, 0, $w - 1, $h)
     $divPen.Dispose()
@@ -257,12 +317,11 @@ $hg.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
 $hg.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::AntiAliasGridFit
 $hg.Clear($cWarmStone)
 
-# Soft sage accent strip on top
 $topBar = New-Object System.Drawing.SolidBrush($cForestSage)
 $hg.FillRectangle($topBar, 0, 0, $hw, 3)
 $topBar.Dispose()
 
-Draw-TallyMark -G $hg -X 102 -Y 11 -Size 36 -BgColor $cForestSage -AccentColor $cTerracotta
+Draw-TallyBirdMark -G $hg -X 102 -Y 10 -Size 38 -BgColor $cForestSage
 
 $hTitleFont = New-Object System.Drawing.Font('Segoe UI Semibold', 12, [System.Drawing.FontStyle]::Bold)
 $hSubFont   = New-Object System.Drawing.Font('Segoe UI', 7.5, [System.Drawing.FontStyle]::Regular)

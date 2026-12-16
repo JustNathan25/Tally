@@ -1,4 +1,5 @@
 import type { ActiveView, UpdateState } from '../types';
+import { TallyLogo } from './TallyLogo';
 
 interface TopBarProps {
   activeView: ActiveView;
@@ -29,11 +30,7 @@ export function TopBar({
           onClick={() => onSwitchView('calendar')}
           className="flex items-center gap-gutter-md text-left group focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded"
         >
-          <div className="w-8 h-8 rounded bg-primary text-on-primary flex items-center justify-center shrink-0 transition-colors duration-state-change ease-state-change">
-            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-              event_note
-            </span>
-          </div>
+          <TallyLogo className="w-8 h-8" />
           <div className="flex items-baseline gap-gutter-sm">
             <span className="font-title text-title-md text-on-surface">Tally</span>
             <span className="text-outline-variant" aria-hidden="true">

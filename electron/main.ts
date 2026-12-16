@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, nativeImage, shell } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -135,12 +135,22 @@ function setupAutoUpdater(): void {
   });
 }
 
+function resolveAppIconPath(): string | undefined {
+  const candidates = [
+    join(process.resourcesPath, 'icon.ico'),
+    join(__dirname, '../build/icon.ico'),
+    join(__dirname, '../build/icon.png'),
+  ];
+  return candidates.find((p) => existsSync(p));
+}
+
 function createWindow(): void {
   const saved = loadStoredData() as {
     settings?: { themeMode?: string; autoUpdate?: boolean };
   } | null;
   const isDark = saved?.settings?.themeMode === 'dark';
-  const iconPath = join(__dirname, '../build/icon.ico');
+  const iconPath = resolveAppIconPath();
+  const appIcon = iconPath ? nativeImage.createFromPath(iconPath) : undefined;
 
   mainWindow = new BrowserWindow({
     width: 1360,
@@ -148,7 +158,7 @@ function createWindow(): void {
     minWidth: 960,
     minHeight: 660,
     title: 'Tally — Personal Task Tracker',
-    icon: existsSync(iconPath) ? iconPath : undefined,
+    icon: appIcon && !appIcon.isEmpty() ? appIcon : iconPath,
     backgroundColor: isDark ? '#111412' : '#F8FAF6',
     autoHideMenuBar: true,
     show: false,
@@ -159,6 +169,10 @@ function createWindow(): void {
       sandbox: true,
     },
   });
+
+  if (appIcon && !appIcon.isEmpty()) {
+    mainWindow.setIcon(appIcon);
+  }
 
   mainWindow.once('ready-to-show', () => {
     mainWindow?.show();
@@ -191,6 +205,8 @@ function createWindow(): void {
     mainWindow = null;
   });
 }
+
+app.setAppUserModelId('com.tally.desktop');
 
 app.whenReady().then(() => {
   setupAutoUpdater();

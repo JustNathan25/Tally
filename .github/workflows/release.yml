@@ -31,4 +31,4 @@ jobs:
       - name: Build and publish Windows NSIS installer
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npm run build && npx electron-builder --win --publish always
+        run: npm run build && npx electron-builder --win -c.win.signAndEditExecutable=true --publish always

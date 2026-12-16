@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { ThemeMode } from '../types';
 import { SongbirdFigurine } from './SongbirdFigurine';
+import { TallyLogo } from './TallyLogo';
 
 interface WelcomeScreenProps {
   themeMode: ThemeMode;
@@ -34,11 +35,7 @@ export function WelcomeScreen({
       {/* Brand Header with Theme Toggle */}
       <header className="w-full max-w-5xl mx-auto flex items-center justify-between pt-gutter-md">
         <div className="flex items-center gap-gutter-md">
-          <div className="w-9 h-9 rounded bg-primary text-on-primary flex items-center justify-center shrink-0 transition-colors duration-state-change ease-state-change">
-            <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
-              event_note
-            </span>
-          </div>
+          <TallyLogo className="w-9 h-9" />
           <span className="font-display text-headline-md text-on-surface">Tally</span>
         </div>
 
