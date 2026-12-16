@@ -21,6 +21,7 @@ interface SettingsViewProps {
   onQuitAndInstall: () => void;
   onTestReminderPopup: () => void;
   onToggleLaunchAtStartup: (enabled: boolean) => void;
+  onSetZoom: (factor: number) => void;
   onClearCompleted: () => void;
   onResetWorkspace: () => void;
   onOpenWelcome: () => void;
@@ -41,6 +42,7 @@ export function SettingsView({
   onQuitAndInstall,
   onTestReminderPopup,
   onToggleLaunchAtStartup,
+  onSetZoom,
   onClearCompleted,
   onResetWorkspace,
   onOpenWelcome,
@@ -373,6 +375,62 @@ export function SettingsView({
               className="w-4 h-4 rounded border-outline text-primary focus:ring-primary bg-surface-container-low"
             />
           </label>
+
+          <div className="py-gutter-md flex flex-wrap items-center justify-between gap-gutter-md">
+            <div className="flex flex-col gap-gutter-xs">
+              <span className="font-label text-label-lg text-on-surface">Display zoom</span>
+              <span className="font-body text-body-sm text-on-surface-variant">
+                Hold Ctrl and scroll your mouse wheel anywhere, or press Ctrl+0 to reset
+              </span>
+            </div>
+            <div className="inline-flex items-center gap-gutter-xs">
+              <div className="inline-flex items-center gap-gutter-xs p-gutter-xs rounded bg-surface-container border border-outline-variant">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSetZoom((settings.zoomLevel ?? 1) - 0.1);
+                    flashSaved('Zoom updated');
+                  }}
+                  disabled={(settings.zoomLevel ?? 1) <= 0.7}
+                  aria-label="Zoom out"
+                  className="w-7 h-7 rounded-sm inline-flex items-center justify-center text-on-surface hover:bg-surface-container-lowest disabled:opacity-40 transition-colors"
+                >
+                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                    remove
+                  </span>
+                </button>
+                <span className="font-mono text-mono-sm text-on-surface px-gutter-sm tabular-nums min-w-[48px] text-center">
+                  {Math.round((settings.zoomLevel ?? 1) * 100)}%
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSetZoom((settings.zoomLevel ?? 1) + 0.1);
+                    flashSaved('Zoom updated');
+                  }}
+                  disabled={(settings.zoomLevel ?? 1) >= 1.5}
+                  aria-label="Zoom in"
+                  className="w-7 h-7 rounded-sm inline-flex items-center justify-center text-on-surface hover:bg-surface-container-lowest disabled:opacity-40 transition-colors"
+                >
+                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                    add
+                  </span>
+                </button>
+              </div>
+              {Math.round((settings.zoomLevel ?? 1) * 100) !== 100 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSetZoom(1);
+                    flashSaved('Zoom reset to 100%');
+                  }}
+                  className="px-gutter-sm py-gutter-xs rounded bg-surface-container-low border border-outline-variant hover:border-primary font-label text-label-md text-on-surface transition-colors"
+                >
+                  Reset 100%
+                </button>
+              )}
+            </div>
+          </div>
         </div>
       </section>
 

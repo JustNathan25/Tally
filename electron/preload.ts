@@ -29,5 +29,6 @@ contextBridge.exposeInMainWorld('tallyAPI', {
   },
   setLaunchAtStartup: (enabled: boolean) =>
     ipcRenderer.invoke('tally:set-launch-at-startup', enabled),
+  setZoomFactor: (factor: number) => ipcRenderer.invoke('tally:set-zoom-factor', factor),
   platform: process.platform,
 });

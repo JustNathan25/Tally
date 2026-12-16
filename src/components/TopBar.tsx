@@ -6,23 +6,28 @@ interface TopBarProps {
   activeView: ActiveView;
   searchQuery: string;
   updateState: UpdateState;
+  zoomLevel: number;
   searchInputRef: RefObject<HTMLInputElement>;
   onSearchChange: (q: string) => void;
   onSwitchView: (view: ActiveView) => void;
   onQuickAdd: () => void;
+  onResetZoom: () => void;
 }
 
 export function TopBar({
   activeView,
   searchQuery,
   updateState,
+  zoomLevel,
   searchInputRef,
   onSearchChange,
   onSwitchView,
   onQuickAdd,
+  onResetZoom,
 }: TopBarProps) {
   const isSettings = activeView === 'settings';
   const hasUpdate = updateState.status === 'available' || updateState.status === 'downloaded';
+  const zoomPercent = Math.round(zoomLevel * 100);
 
   return (
     <header className="sticky top-0 z-30 bg-surface-container-lowest border-b border-outline-variant px-page-margin py-gutter-md">
@@ -100,8 +105,21 @@ export function TopBar({
               </button>
             </div>
 
-            {/* Global Search, Settings Icon & Primary Add Action */}
+            {/* Global Search, Zoom Reset Pill, Settings Icon & Primary Add Action */}
             <div className="flex items-center gap-gutter-sm">
+              {zoomPercent !== 100 && (
+                <button
+                  type="button"
+                  onClick={onResetZoom}
+                  title="Click to reset zoom to 100% (Ctrl+0)"
+                  className="inline-flex items-center gap-1 px-gutter-sm py-gutter-xs rounded bg-surface-container border border-outline-variant hover:border-primary font-mono text-mono-sm text-on-surface-variant hover:text-primary transition-colors duration-state-change ease-state-change tabular-nums"
+                >
+                  <span>{zoomPercent}%</span>
+                  <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
+                    restart_alt
+                  </span>
+                </button>
+              )}
               <div className="relative hidden sm:block">
                 <span
                   className="material-symbols-outlined text-[18px] text-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"

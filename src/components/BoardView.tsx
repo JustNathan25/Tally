@@ -14,8 +14,6 @@ import {
   formatHumanDate,
   formatShortDate,
   formatTime12h,
-  getCurrentTimeHHMM,
-  getTodayKey,
   isTaskOverdue,
   parseDateKey,
 } from '../utils/dates';
@@ -31,6 +29,8 @@ interface BoardViewProps {
   tasks: Task[];
   groups: string[];
   settings: TallySettings;
+  todayKey: string;
+  currentHHMM: string;
   viewYear: number;
   viewMonth: number;
   firstAddInputRef: RefObject<HTMLInputElement>;
@@ -96,6 +96,8 @@ export function BoardView({
   tasks,
   groups,
   settings,
+  todayKey,
+  currentHHMM,
   viewYear,
   viewMonth,
   firstAddInputRef,
@@ -111,8 +113,6 @@ export function BoardView({
   onDeleteGroup,
   onJumpToDate,
 }: BoardViewProps) {
-  const todayKey = getTodayKey();
-  const currentHHMM = getCurrentTimeHHMM();
   const monthPrefix = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-`;
 
   const [scope, setScope] = useState<'month' | 'all'>('month');

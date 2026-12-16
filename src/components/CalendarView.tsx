@@ -14,8 +14,6 @@ import {
   formatDateKey,
   formatHumanDate,
   formatShortDate,
-  getCurrentTimeHHMM,
-  getTodayKey,
   isTaskOverdue,
   parseDateKey,
 } from '../utils/dates';
@@ -24,6 +22,8 @@ interface CalendarViewProps {
   tasks: Task[];
   groups: string[];
   settings: TallySettings;
+  todayKey: string;
+  currentHHMM: string;
   viewYear: number;
   viewMonth: number;
   selectedDateKey: string;
@@ -51,6 +51,8 @@ export function CalendarView({
   tasks,
   groups,
   settings,
+  todayKey,
+  currentHHMM,
   viewYear,
   viewMonth,
   selectedDateKey,
@@ -65,8 +67,6 @@ export function CalendarView({
   onCyclePriority,
   onDeleteTask,
 }: CalendarViewProps) {
-  const todayKey = getTodayKey();
-  const currentHHMM = getCurrentTimeHHMM();
   const [newTitle, setNewTitle] = useState('');
   const [newNotes, setNewNotes] = useState('');
   const [newReminderTime, setNewReminderTime] = useState('');
@@ -326,13 +326,12 @@ export function CalendarView({
                   >
                     <div className="flex items-center justify-between w-full">
                       <span
-                        className={`inline-flex items-center justify-center w-6 h-6 font-mono text-mono-sm tabular-nums ${
-                          isToday
+                        className={`inline-flex items-center justify-center w-6 h-6 font-mono text-mono-sm tabular-nums ${isToday
                             ? 'rounded-full bg-primary text-on-primary'
                             : cell.inCurrentMonth
                               ? 'text-on-surface'
                               : 'text-on-surface-variant/70'
-                        }`}
+                          }`}
                       >
                         {cell.day}
                       </span>
@@ -360,26 +359,23 @@ export function CalendarView({
                                 ? 'Overdue — drag to another day to reschedule'
                                 : 'Drag to another day to reschedule'
                             }
-                            className={`flex items-center gap-gutter-xs px-gutter-xs py-0.5 rounded-sm text-left w-full overflow-hidden cursor-grab active:cursor-grabbing ${
-                              overdue
+                            className={`flex items-center gap-gutter-xs px-gutter-xs py-0.5 rounded-sm text-left w-full overflow-hidden cursor-grab active:cursor-grabbing ${overdue
                                 ? 'bg-secondary/15 border border-secondary/35'
                                 : 'bg-surface-container'
-                            }`}
+                              }`}
                           >
                             <span
-                              className={`w-2 h-2 rounded-full shrink-0 ${
-                                overdue ? 'bg-secondary' : STATUS_DOT_CLASSES[t.status]
-                              }`}
+                              className={`w-2 h-2 rounded-full shrink-0 ${overdue ? 'bg-secondary' : STATUS_DOT_CLASSES[t.status]
+                                }`}
                               aria-hidden="true"
                             />
                             <span
-                              className={`font-label text-label-md truncate ${
-                                t.status === 'Done'
+                              className={`font-label text-label-md truncate ${t.status === 'Done'
                                   ? 'text-on-surface line-through opacity-65'
                                   : overdue
                                     ? 'text-secondary font-medium'
                                     : 'text-on-surface'
-                              }`}
+                                }`}
                             >
                               {t.title}
                             </span>
@@ -533,11 +529,10 @@ export function CalendarView({
                       e.dataTransfer.setData('text/plain', t.id);
                       e.dataTransfer.effectAllowed = 'move';
                     }}
-                    className={`rounded p-gutter-md transition-colors duration-state-change ease-state-change flex flex-col gap-gutter-sm ${
-                      overdue
+                    className={`rounded p-gutter-md transition-colors duration-state-change ease-state-change flex flex-col gap-gutter-sm ${overdue
                         ? 'bg-secondary/5 border border-secondary/60 hover:border-secondary'
                         : 'bg-surface-container-lowest border border-outline-variant hover:border-primary'
-                    }`}
+                      }`}
                   >
                     <div className="flex items-start justify-between gap-gutter-sm">
                       <div className="flex items-start gap-gutter-sm min-w-0 flex-1">
@@ -545,11 +540,10 @@ export function CalendarView({
                           type="button"
                           onClick={() => onToggleDone(t.id)}
                           aria-label={isDone ? 'Mark as working on it' : 'Mark as done'}
-                          className={`mt-0.5 w-5 h-5 rounded-full border flex items-center justify-center shrink-0 transition-colors duration-state-change ease-state-change ${
-                            isDone
+                          className={`mt-0.5 w-5 h-5 rounded-full border flex items-center justify-center shrink-0 transition-colors duration-state-change ease-state-change ${isDone
                               ? 'bg-status-done border-status-done text-on-status-done'
                               : 'border-outline text-transparent hover:border-primary'
-                          }`}
+                            }`}
                         >
                           <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
                             check
@@ -577,9 +571,8 @@ export function CalendarView({
                                 setEditingTitle(t.title);
                               }}
                               title="Click to edit title"
-                              className={`font-label text-label-lg text-on-surface cursor-text break-words ${
-                                isDone ? 'line-through opacity-60' : ''
-                              }`}
+                              className={`font-label text-label-lg text-on-surface cursor-text break-words ${isDone ? 'line-through opacity-60' : ''
+                                }`}
                             >
                               {t.title}
                             </h3>
@@ -672,11 +665,10 @@ export function CalendarView({
                                 setEditingNotes(t.notes ?? '');
                               }}
                               title="Click to edit note details"
-                              className={`mt-0.5 font-body text-body-sm cursor-text break-words whitespace-pre-wrap ${
-                                t.notes
+                              className={`mt-0.5 font-body text-body-sm cursor-text break-words whitespace-pre-wrap ${t.notes
                                   ? 'text-on-surface-variant'
                                   : 'text-on-surface-variant/60 italic text-label-sm'
-                              }`}
+                                }`}
                             >
                               {t.notes || '+ Add note details'}
                             </p>

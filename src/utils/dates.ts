@@ -85,15 +85,6 @@ export function isTaskOverdue(
   return false;
 }
 
-export function addMinutesToTime(hhmm: string, minutesToAdd: number): string {
-  const [hStr, mStr] = hhmm.split(':');
-  const total = Number(hStr) * 60 + Number(mStr) + minutesToAdd;
-  const wrapped = ((total % 1440) + 1440) % 1440;
-  const h = Math.floor(wrapped / 60);
-  const m = wrapped % 60;
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-}
-
 export function getNextRecurrenceDate(
   dateKey: string,
   rule: 'daily' | 'weekdays' | 'weekly' | 'monthly',

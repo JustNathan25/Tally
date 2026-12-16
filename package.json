@@ -1,6 +1,6 @@
 {
   "name": "tally",
-  "version": "1.0.13",
+  "version": "1.0.14",
   "description": "Tally — A calm, structured personal desktop task tracker for Windows.",
   "main": "dist-electron/main.cjs",
   "author": "Tally",

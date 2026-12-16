@@ -1,8 +1,8 @@
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ActiveView, UpdateState } from './types';
 import { useTallyStore } from './store/useTallyStore';
 import {
-  addMinutesToTime,
+  dateToKey,
   formatTime12h,
   getCurrentTimeHHMM,
   getTodayKey,
@@ -49,8 +49,74 @@ export function App() {
   const [viewMonth, setViewMonth] = useState(now.getMonth());
   const [selectedDateKey, setSelectedDateKey] = useState(getTodayKey());
   const [searchQuery, setSearchQuery] = useState('');
-  const [appVersion, setAppVersion] = useState('1.0.0');
+  const [appVersion, setAppVersion] = useState('dev');
   const [updateState, setUpdateState] = useState<UpdateState>({ status: 'idle' });
+  const [liveNow, setLiveNow] = useState(() => ({
+    todayKey: getTodayKey(),
+    currentHHMM: getCurrentTimeHHMM(),
+  }));
+  const [showZoomHud, setShowZoomHud] = useState(false);
+  const zoomHudTimerRef = useRef<number | null>(null);
+  const zoomLevel = typeof settings.zoomLevel === 'number' ? settings.zoomLevel : 1;
+
+  const setZoom = useCallback(
+    (next: number) => {
+      const clamped = Math.round(Math.max(0.7, Math.min(1.5, next)) * 10) / 10;
+      updateSettings({ zoomLevel: clamped });
+      setShowZoomHud(true);
+      if (zoomHudTimerRef.current !== null) {
+        window.clearTimeout(zoomHudTimerRef.current);
+      }
+      zoomHudTimerRef.current = window.setTimeout(() => {
+        setShowZoomHud(false);
+      }, 2400);
+    },
+    [updateSettings],
+  );
+
+  // Sync saved zoom factor to Electron webContents
+  useEffect(() => {
+    if (!isLoaded) return;
+    if (window.tallyAPI) {
+      void window.tallyAPI.setZoomFactor(zoomLevel);
+    }
+  }, [isLoaded, zoomLevel]);
+
+  // Ctrl + Mouse Wheel zoom in/out (native Chromium zoom keeps layout 100% responsive)
+  useEffect(() => {
+    const handleWheelZoom = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      if (e.deltaY === 0) return;
+      const step = e.deltaY < 0 ? 0.1 : -0.1;
+      setZoom(zoomLevel + step);
+    };
+    window.addEventListener('wheel', handleWheelZoom, { passive: false });
+    return () => window.removeEventListener('wheel', handleWheelZoom);
+  }, [zoomLevel, setZoom]);
+
+  useEffect(() => {
+    return () => {
+      if (zoomHudTimerRef.current !== null) {
+        window.clearTimeout(zoomHudTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Keep todayKey & currentHHMM fresh every 30s so overdue badges & Today markers stay live
+  useEffect(() => {
+    const tick = () => {
+      const nextToday = getTodayKey();
+      const nextHHMM = getCurrentTimeHHMM();
+      setLiveNow((prev) =>
+        prev.todayKey === nextToday && prev.currentHHMM === nextHHMM
+          ? prev
+          : { todayKey: nextToday, currentHHMM: nextHHMM },
+      );
+    };
+    const timer = window.setInterval(tick, 30000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const inspectorInputRef = useRef<HTMLInputElement | null>(null);
   const firstBoardAddInputRef = useRef<HTMLInputElement | null>(null);
@@ -68,11 +134,11 @@ export function App() {
       if (payload.action === 'done' && payload.taskId) {
         updateTask(payload.taskId, { status: 'Done' });
       } else if (payload.action === 'snooze' && payload.taskId) {
-        const nowDt = new Date();
-        const nowHHMM = `${String(nowDt.getHours()).padStart(2, '0')}:${String(nowDt.getMinutes()).padStart(2, '0')}`;
+        const snoozed = new Date(Date.now() + 10 * 60_000);
+        const snoozedHHMM = `${String(snoozed.getHours()).padStart(2, '0')}:${String(snoozed.getMinutes()).padStart(2, '0')}`;
         updateTask(payload.taskId, {
-          date: getTodayKey(),
-          reminderTime: addMinutesToTime(nowHHMM, 10),
+          date: dateToKey(snoozed),
+          reminderTime: snoozedHHMM,
         });
       } else if (payload.action === 'open' && payload.date) {
         const dt = parseDateKey(payload.date);
@@ -172,6 +238,25 @@ export function App() {
           target.tagName === 'SELECT' ||
           target.isContentEditable);
 
+      // Ctrl+0 / Ctrl++ / Ctrl+-: zoom reset / in / out
+      if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+        if (e.key === '0') {
+          e.preventDefault();
+          setZoom(1);
+          return;
+        }
+        if (e.key === '=' || e.key === '+') {
+          e.preventDefault();
+          setZoom(zoomLevel + 0.1);
+          return;
+        }
+        if (e.key === '-') {
+          e.preventDefault();
+          setZoom(zoomLevel - 0.1);
+          return;
+        }
+      }
+
       // Ctrl+K / Cmd+K: focus global search
       if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') {
         e.preventDefault();
@@ -223,7 +308,7 @@ export function App() {
 
     window.addEventListener('keydown', handleGlobalShortcuts);
     return () => window.removeEventListener('keydown', handleGlobalShortcuts);
-  }, [activeView]);
+  }, [activeView, zoomLevel, setZoom]);
 
   // Route to Calendar automatically on subsequent launches once loaded
   useEffect(() => {
@@ -299,10 +384,12 @@ export function App() {
         activeView={activeView}
         searchQuery={searchQuery}
         updateState={updateState}
+        zoomLevel={zoomLevel}
         searchInputRef={searchInputRef}
         onSearchChange={setSearchQuery}
         onSwitchView={setActiveView}
         onQuickAdd={handleQuickAdd}
+        onResetZoom={() => setZoom(1)}
       />
 
       <div className="flex-1 flex min-h-0 relative">
@@ -320,6 +407,8 @@ export function App() {
                 tasks={searchedTasks}
                 groups={groups}
                 settings={settings}
+                todayKey={liveNow.todayKey}
+                currentHHMM={liveNow.currentHHMM}
                 viewYear={viewYear}
                 viewMonth={viewMonth}
                 selectedDateKey={selectedDateKey}
@@ -344,6 +433,8 @@ export function App() {
                 tasks={searchedTasks}
                 groups={groups}
                 settings={settings}
+                todayKey={liveNow.todayKey}
+                currentHHMM={liveNow.currentHHMM}
                 viewYear={viewYear}
                 viewMonth={viewMonth}
                 firstAddInputRef={firstBoardAddInputRef}
@@ -412,6 +503,7 @@ export function App() {
                     void window.tallyAPI.setLaunchAtStartup(enabled);
                   }
                 }}
+                onSetZoom={setZoom}
                 onClearCompleted={clearCompleted}
                 onResetWorkspace={resetWorkspace}
                 onOpenWelcome={() => setActiveView('welcome')}
@@ -427,6 +519,49 @@ export function App() {
           onUndo={undoDelete}
           onDismiss={dismissUndo}
         />
+      )}
+
+      {showZoomHud && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-6 right-6 z-40 inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-inverse-surface text-inverse-on-surface shadow-lg border border-outline-variant/25"
+        >
+          <button
+            type="button"
+            onClick={() => setZoom(zoomLevel - 0.1)}
+            disabled={zoomLevel <= 0.7}
+            aria-label="Zoom out"
+            className="w-6 h-6 rounded-full inline-flex items-center justify-center hover:bg-white/10 disabled:opacity-40 transition-colors"
+          >
+            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+              remove
+            </span>
+          </button>
+          <span className="font-mono text-mono-sm px-gutter-xs tabular-nums min-w-[44px] text-center">
+            {Math.round(zoomLevel * 100)}%
+          </span>
+          <button
+            type="button"
+            onClick={() => setZoom(zoomLevel + 0.1)}
+            disabled={zoomLevel >= 1.5}
+            aria-label="Zoom in"
+            className="w-6 h-6 rounded-full inline-flex items-center justify-center hover:bg-white/10 disabled:opacity-40 transition-colors"
+          >
+            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+              add
+            </span>
+          </button>
+          {Math.round(zoomLevel * 100) !== 100 && (
+            <button
+              type="button"
+              onClick={() => setZoom(1)}
+              className="ml-gutter-xs px-gutter-sm py-0.5 rounded-full bg-primary text-on-primary font-label text-label-sm hover:opacity-90 transition-opacity"
+            >
+              Reset
+            </button>
+          )}
+        </div>
       )}
     </div>
   );

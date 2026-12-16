@@ -32,6 +32,7 @@ interface StoredShape {
     themeMode?: string;
     autoUpdate?: boolean;
     minimizeToTray?: boolean;
+    zoomLevel?: number;
   };
 }
 
@@ -419,6 +420,11 @@ function createWindow(): void {
   }
 
   mainWindow.once('ready-to-show', () => {
+    const savedZoom = saved?.settings?.zoomLevel;
+    if (typeof savedZoom === 'number' && savedZoom >= 0.7 && savedZoom <= 1.5) {
+      mainWindow?.webContents.setZoomFactor(savedZoom);
+    }
+
     const launchedAtStartup = process.argv.includes('--startup');
     if (launchedAtStartup && saved?.settings?.minimizeToTray === true) {
       ensureTray();
@@ -465,12 +471,26 @@ function createWindow(): void {
 
 app.setAppUserModelId('com.tally.desktop');
 
+const gotTheLock = app.requestSingleInstanceLock();
+if (!gotTheLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    focusMainWindow();
+  });
+}
+
 app.on('before-quit', () => {
   isQuitting = true;
   closeReminderPopup();
+  if (tray) {
+    tray.destroy();
+    tray = null;
+  }
 });
 
 app.whenReady().then(() => {
+  if (!gotTheLock) return;
   setupAutoUpdater();
 
   ipcMain.handle('tally:load-data', () => loadStoredData());
@@ -495,6 +515,14 @@ app.whenReady().then(() => {
       console.error('Failed to update Windows startup setting:', err);
       return false;
     }
+  });
+
+  ipcMain.handle('tally:set-zoom-factor', (_event, factor: number): number => {
+    const clamped = Math.round(Math.max(0.7, Math.min(1.5, Number(factor) || 1)) * 100) / 100;
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.setZoomFactor(clamped);
+    }
+    return clamped;
   });
 
   ipcMain.handle('tally:check-for-updates', async (): Promise<UpdateStatePayload> => {

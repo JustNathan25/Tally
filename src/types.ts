@@ -37,6 +37,7 @@ export interface TallySettings {
   remindersEnabled: boolean;
   minimizeToTray: boolean;
   launchAtStartup: boolean;
+  zoomLevel: number;
 }
 
 export interface ReminderPopupPayload {
@@ -87,6 +88,7 @@ export interface TallyElectronAPI {
   showReminderPopup: (payload: ReminderPopupPayload) => Promise<void>;
   onReminderAction: (callback: (payload: ReminderActionPayload) => void) => () => void;
   setLaunchAtStartup: (enabled: boolean) => Promise<boolean>;
+  setZoomFactor: (factor: number) => Promise<number>;
   platform: string;
 }
 
@@ -162,4 +164,5 @@ export const DEFAULT_SETTINGS: TallySettings = {
   remindersEnabled: true,
   minimizeToTray: false,
   launchAtStartup: false,
+  zoomLevel: 1,
 };

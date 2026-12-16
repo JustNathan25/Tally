@@ -113,6 +113,25 @@ export function useTallyStore() {
   const [dataPath, setDataPath] = useState<string>('Local storage');
   const [lastDeleted, setLastDeleted] = useState<{ task: Task; index: number } | null>(null);
   const saveTimerRef = useRef<number | null>(null);
+  const latestDataRef = useRef<TallyData>(data);
+  const isLoadedRef = useRef(isLoaded);
+  const lastDeletedRef = useRef(lastDeleted);
+
+  latestDataRef.current = data;
+  isLoadedRef.current = isLoaded;
+  lastDeletedRef.current = lastDeleted;
+
+  const persistNow = useCallback((snapshot: TallyData) => {
+    if (window.tallyAPI) {
+      void window.tallyAPI.saveData(snapshot);
+    } else {
+      try {
+        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(snapshot));
+      } catch {
+        // ignore quota errors
+      }
+    }
+  }, []);
 
   // Hydrate from Electron IPC (Windows AppData) or localStorage fallback
   useEffect(() => {
@@ -154,30 +173,37 @@ export function useTallyStore() {
     applyThemeToDocument(data.settings.themeMode, data.settings.customColors);
   }, [data.settings.themeMode, data.settings.customColors]);
 
-  // Debounced persistence
+  // Debounced persistence + immediate flush on window close
   useEffect(() => {
     if (!isLoaded) return;
     if (saveTimerRef.current !== null) {
       window.clearTimeout(saveTimerRef.current);
     }
     saveTimerRef.current = window.setTimeout(() => {
-      if (window.tallyAPI) {
-        void window.tallyAPI.saveData(data);
-      } else {
-        try {
-          localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(data));
-        } catch {
-          // ignore quota errors
-        }
-      }
+      saveTimerRef.current = null;
+      persistNow(data);
     }, 150);
 
     return () => {
       if (saveTimerRef.current !== null) {
         window.clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
       }
     };
-  }, [data, isLoaded]);
+  }, [data, isLoaded, persistNow]);
+
+  useEffect(() => {
+    const flushPendingSave = () => {
+      if (!isLoadedRef.current) return;
+      if (saveTimerRef.current !== null) {
+        window.clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+        persistNow(latestDataRef.current);
+      }
+    };
+    window.addEventListener('beforeunload', flushPendingSave);
+    return () => window.removeEventListener('beforeunload', flushPendingSave);
+  }, [persistNow]);
 
   const addTask = useCallback(
     (input: {
@@ -273,32 +299,30 @@ export function useTallyStore() {
   }, []);
 
   const deleteTask = useCallback((taskId: string) => {
-    setData((prev) => {
-      const idx = prev.tasks.findIndex((t) => t.id === taskId);
-      if (idx === -1) return prev;
-      const removed = prev.tasks[idx];
-      setLastDeleted({ task: removed, index: idx });
-      return {
-        ...prev,
-        tasks: prev.tasks.filter((t) => t.id !== taskId),
-      };
-    });
+    const currentTasks = latestDataRef.current.tasks;
+    const idx = currentTasks.findIndex((t) => t.id === taskId);
+    if (idx === -1) return;
+    const removed = currentTasks[idx];
+    setLastDeleted({ task: removed, index: idx });
+    setData((prev) => ({
+      ...prev,
+      tasks: prev.tasks.filter((t) => t.id !== taskId),
+    }));
   }, []);
 
   const undoDelete = useCallback(() => {
-    setLastDeleted((current) => {
-      if (!current) return null;
-      setData((prev) => {
-        if (prev.tasks.some((t) => t.id === current.task.id)) return prev;
-        const nextTasks = [...prev.tasks];
-        const insertAt = Math.min(current.index, nextTasks.length);
-        nextTasks.splice(insertAt, 0, current.task);
-        return {
-          ...prev,
-          tasks: nextTasks,
-        };
-      });
-      return null;
+    const current = lastDeletedRef.current;
+    if (!current) return;
+    setLastDeleted(null);
+    setData((prev) => {
+      if (prev.tasks.some((t) => t.id === current.task.id)) return prev;
+      const nextTasks = [...prev.tasks];
+      const insertAt = Math.min(current.index, nextTasks.length);
+      nextTasks.splice(insertAt, 0, current.task);
+      return {
+        ...prev,
+        tasks: nextTasks,
+      };
     });
   }, []);
 
