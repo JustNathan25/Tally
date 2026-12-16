@@ -109,11 +109,14 @@ function setupAutoUpdater(): void {
 
   autoUpdater.on('download-progress', (progress) => {
     const pct = Math.max(0, Math.min(100, Math.round(progress.percent)));
+    const transferredMb = (progress.transferred / (1024 * 1024)).toFixed(1);
+    const totalMb = (progress.total / (1024 * 1024)).toFixed(1);
+    const speedMb = (progress.bytesPerSecond / (1024 * 1024)).toFixed(1);
     emitUpdateStatus({
       status: 'downloading',
       version: currentUpdateState.version,
       percent: pct,
-      message: `Downloading update... ${pct}%`,
+      message: `Downloading update... ${transferredMb} / ${totalMb} MB (${speedMb} MB/s)`,
     });
   });
 
@@ -122,12 +125,13 @@ function setupAutoUpdater(): void {
       status: 'downloaded',
       version: info.version,
       percent: 100,
-      message: `Version ${info.version} downloaded — restarting Tally...`,
+      message: `Version ${info.version} ready — installing & restarting Tally...`,
     });
     if (restartAfterDownload) {
       restartAfterDownload = false;
       setTimeout(() => {
-        autoUpdater.quitAndInstall(false, true);
+        // isSilent = true (no installer wizard UI), isForceRunAfter = true (auto-relaunch Tally)
+        autoUpdater.quitAndInstall(true, true);
       }, 900);
     }
   });
@@ -271,7 +275,7 @@ app.whenReady().then(() => {
 
   ipcMain.handle('tally:quit-and-install', () => {
     if (app.isPackaged) {
-      autoUpdater.quitAndInstall(false, true);
+      autoUpdater.quitAndInstall(true, true);
     }
   });
 
