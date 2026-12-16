@@ -318,6 +318,7 @@ export function SongbirdFigurine({ reactTrigger = 0 }: SongbirdFigurineProps) {
 
     const animate = () => {
       rafId = window.requestAnimationFrame(animate);
+      if (document.hidden) return;
       const dt = Math.min(clock.getDelta(), 0.05);
       const elapsed = clock.elapsedTime;
 

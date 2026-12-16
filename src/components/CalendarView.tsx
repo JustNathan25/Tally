@@ -1,4 +1,4 @@
-import { type FormEvent, type RefObject, useEffect, useState } from 'react';
+import { type FormEvent, type RefObject, useEffect, useMemo, useState } from 'react';
 import {
   PRIORITY_CLASSES,
   RECURRENCE_LABELS,
@@ -91,68 +91,97 @@ export function CalendarView({
     }
   }, [settings.defaultGroup, groups]);
 
-  const visibleTasks = settings.showCompleted
-    ? tasks
-    : tasks.filter((t) => t.status !== 'Done');
+  const visibleTasks = useMemo(
+    () => (settings.showCompleted ? tasks : tasks.filter((t) => t.status !== 'Done')),
+    [tasks, settings.showCompleted],
+  );
 
-  // Build calendar cells
+  // Pre-index tasks by date in O(N) so each of the 42 calendar cells does O(1) lookup
+  const tasksByDate = useMemo(() => {
+    const map = new Map<string, Task[]>();
+    for (const t of visibleTasks) {
+      const bucket = map.get(t.date);
+      if (bucket) bucket.push(t);
+      else map.set(t.date, [t]);
+    }
+    return map;
+  }, [visibleTasks]);
+
+  // Build calendar cells (memoized per month & week start)
   const weekLabels =
     settings.weekStartsOn === 'mon'
       ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
       : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-  const rawFirstDay = new Date(viewYear, viewMonth, 1).getDay();
-  const firstDayOffset =
-    settings.weekStartsOn === 'mon' ? (rawFirstDay + 6) % 7 : rawFirstDay;
-  const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
-  const daysInPrevMonth = new Date(viewYear, viewMonth, 0).getDate();
-  const totalCells = Math.ceil((firstDayOffset + daysInMonth) / 7) * 7;
+  const cells = useMemo(() => {
+    const rawFirstDay = new Date(viewYear, viewMonth, 1).getDay();
+    const firstDayOffset =
+      settings.weekStartsOn === 'mon' ? (rawFirstDay + 6) % 7 : rawFirstDay;
+    const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+    const daysInPrevMonth = new Date(viewYear, viewMonth, 0).getDate();
+    const totalCells = Math.ceil((firstDayOffset + daysInMonth) / 7) * 7;
 
-  const cells: Array<{ key: string; day: number; inCurrentMonth: boolean }> = [];
-  for (let i = 0; i < totalCells; i++) {
-    let cellYear = viewYear;
-    let cellMonth = viewMonth;
-    let cellDay = 0;
-    let inCurrentMonth = true;
+    const list: Array<{ key: string; day: number; inCurrentMonth: boolean }> = [];
+    for (let i = 0; i < totalCells; i++) {
+      let cellYear = viewYear;
+      let cellMonth = viewMonth;
+      let cellDay = 0;
+      let inCurrentMonth = true;
 
-    if (i < firstDayOffset) {
-      inCurrentMonth = false;
-      cellMonth = viewMonth - 1;
-      if (cellMonth < 0) {
-        cellMonth = 11;
-        cellYear--;
+      if (i < firstDayOffset) {
+        inCurrentMonth = false;
+        cellMonth = viewMonth - 1;
+        if (cellMonth < 0) {
+          cellMonth = 11;
+          cellYear--;
+        }
+        cellDay = daysInPrevMonth - (firstDayOffset - 1 - i);
+      } else if (i >= firstDayOffset + daysInMonth) {
+        inCurrentMonth = false;
+        cellMonth = viewMonth + 1;
+        if (cellMonth > 11) {
+          cellMonth = 0;
+          cellYear++;
+        }
+        cellDay = i - (firstDayOffset + daysInMonth) + 1;
+      } else {
+        cellDay = i - firstDayOffset + 1;
       }
-      cellDay = daysInPrevMonth - (firstDayOffset - 1 - i);
-    } else if (i >= firstDayOffset + daysInMonth) {
-      inCurrentMonth = false;
-      cellMonth = viewMonth + 1;
-      if (cellMonth > 11) {
-        cellMonth = 0;
-        cellYear++;
-      }
-      cellDay = i - (firstDayOffset + daysInMonth) + 1;
-    } else {
-      cellDay = i - firstDayOffset + 1;
+
+      list.push({
+        key: formatDateKey(cellYear, cellMonth, cellDay),
+        day: cellDay,
+        inCurrentMonth,
+      });
     }
+    return list;
+  }, [viewYear, viewMonth, settings.weekStartsOn]);
 
-    cells.push({
-      key: formatDateKey(cellYear, cellMonth, cellDay),
-      day: cellDay,
-      inCurrentMonth,
-    });
-  }
+  const selectedDayTasks = useMemo(
+    () => tasksByDate.get(selectedDateKey) ?? [],
+    [tasksByDate, selectedDateKey],
+  );
+  const doneCount = useMemo(
+    () => selectedDayTasks.filter((t) => t.status === 'Done').length,
+    [selectedDayTasks],
+  );
 
-  const selectedDayTasks = visibleTasks.filter((t) => t.date === selectedDateKey);
-  const doneCount = selectedDayTasks.filter((t) => t.status === 'Done').length;
+  const overdueTasks = useMemo(
+    () =>
+      visibleTasks
+        .filter((t) => isTaskOverdue(t, todayKey, currentHHMM))
+        .sort((a, b) => a.date.localeCompare(b.date)),
+    [visibleTasks, todayKey, currentHHMM],
+  );
 
-  const overdueTasks = visibleTasks
-    .filter((t) => isTaskOverdue(t, todayKey, currentHHMM))
-    .sort((a, b) => a.date.localeCompare(b.date));
-
-  const upcomingTasks = visibleTasks
-    .filter((t) => t.date > todayKey && t.status !== 'Done')
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .slice(0, 4);
+  const upcomingTasks = useMemo(
+    () =>
+      visibleTasks
+        .filter((t) => t.date > todayKey && t.status !== 'Done')
+        .sort((a, b) => a.date.localeCompare(b.date))
+        .slice(0, 4),
+    [visibleTasks, todayKey],
+  );
 
   const handlePrevMonth = () => {
     if (viewMonth === 0) {
@@ -280,7 +309,7 @@ export function CalendarView({
                 const isToday = cell.key === todayKey;
                 const isSelected = cell.key === selectedDateKey;
                 const isDropTarget = dragOverDate === cell.key;
-                const dayTasks = visibleTasks.filter((t) => t.date === cell.key);
+                const dayTasks = tasksByDate.get(cell.key) ?? [];
                 const shown = dayTasks.slice(0, 2);
                 const overflow = dayTasks.length - shown.length;
 

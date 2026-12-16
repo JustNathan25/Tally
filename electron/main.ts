@@ -1,6 +1,7 @@
 import { app, BrowserWindow, ipcMain, Menu, nativeImage, screen, shell, Tray } from 'electron';
 import { autoUpdater } from 'electron-updater';
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const DATA_FILENAME = 'tally-data.json';
@@ -44,29 +45,50 @@ function getDataFilePath(): string {
   return join(userDataDir, DATA_FILENAME);
 }
 
+let cachedData: StoredShape | null = null;
+let dataLoadedFromDisk = false;
+let writeQueue: Promise<boolean> = Promise.resolve(true);
+
 function loadStoredData(): StoredShape | null {
+  if (dataLoadedFromDisk) return cachedData;
+  dataLoadedFromDisk = true;
   try {
     const filePath = getDataFilePath();
-    if (!existsSync(filePath)) return null;
+    if (!existsSync(filePath)) {
+      cachedData = null;
+      return null;
+    }
     const raw = readFileSync(filePath, 'utf-8');
-    return JSON.parse(raw) as StoredShape;
+    cachedData = JSON.parse(raw) as StoredShape;
+    return cachedData;
   } catch (err) {
     console.error('Failed to load Tally data:', err);
+    cachedData = null;
     return null;
   }
 }
 
-function saveStoredData(data: unknown): boolean {
-  try {
-    const filePath = getDataFilePath();
-    const tmpPath = `${filePath}.tmp`;
-    writeFileSync(tmpPath, JSON.stringify(data, null, 2), 'utf-8');
-    renameSync(tmpPath, filePath);
-    return true;
-  } catch (err) {
-    console.error('Failed to save Tally data:', err);
-    return false;
-  }
+function saveStoredData(data: unknown): Promise<boolean> {
+  cachedData = (data && typeof data === 'object' ? (data as StoredShape) : null);
+  dataLoadedFromDisk = true;
+
+  const serialized = JSON.stringify(data, null, 2);
+  writeQueue = writeQueue
+    .catch(() => false)
+    .then(async () => {
+      try {
+        const filePath = getDataFilePath();
+        const tmpPath = `${filePath}.tmp`;
+        await writeFile(tmpPath, serialized, 'utf-8');
+        await rename(tmpPath, filePath);
+        return true;
+      } catch (err) {
+        console.error('Failed to save Tally data:', err);
+        return false;
+      }
+    });
+
+  return writeQueue;
 }
 
 function escapeHtml(text: string): string {

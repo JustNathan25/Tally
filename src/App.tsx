@@ -11,12 +11,16 @@ import {
 import { TopBar } from './components/TopBar';
 import { LeftHoverSidebar } from './components/LeftHoverSidebar';
 import { CalendarView } from './components/CalendarView';
-import { BoardView } from './components/BoardView';
-import { SettingsView } from './components/SettingsView';
 import { UndoToast } from './components/UndoToast';
 
 const WelcomeScreen = lazy(() =>
   import('./components/WelcomeScreen').then((m) => ({ default: m.WelcomeScreen })),
+);
+const BoardView = lazy(() =>
+  import('./components/BoardView').then((m) => ({ default: m.BoardView })),
+);
+const SettingsView = lazy(() =>
+  import('./components/SettingsView').then((m) => ({ default: m.SettingsView })),
 );
 
 export function App() {
@@ -161,6 +165,13 @@ export function App() {
     const checkDueReminders = () => {
       const today = getTodayKey();
       const currentHHMM = getCurrentTimeHHMM();
+
+      // Prune stale notification keys from previous days so Set never grows unbounded
+      for (const key of notifiedKeysRef.current) {
+        if (!key.includes(`@${today}@`)) {
+          notifiedKeysRef.current.delete(key);
+        }
+      }
 
       // Catch up on missed same-day reminders (<= currentHHMM) as well as exact-minute reminders
       const dueTasks = tasks
@@ -429,85 +440,89 @@ export function App() {
             )}
 
             {activeView === 'board' && (
-              <BoardView
-                tasks={searchedTasks}
-                groups={groups}
-                settings={settings}
-                todayKey={liveNow.todayKey}
-                currentHHMM={liveNow.currentHHMM}
-                viewYear={viewYear}
-                viewMonth={viewMonth}
-                firstAddInputRef={firstBoardAddInputRef}
-                onChangeMonth={(y, m) => {
-                  setViewYear(y);
-                  setViewMonth(m);
-                }}
-                onJumpToday={handleJumpToday}
-                onAddTask={addTask}
-                onUpdateTask={updateTask}
-                onToggleDone={toggleDone}
-                onCycleStatus={cycleStatus}
-                onCyclePriority={cyclePriority}
-                onDeleteTask={deleteTask}
-                onAddGroup={addGroup}
-                onDeleteGroup={deleteGroup}
-                onJumpToDate={handleJumpToDateFromBoard}
-              />
+              <Suspense fallback={<div className="py-section text-center text-body-sm text-on-surface-variant">Loading board…</div>}>
+                <BoardView
+                  tasks={searchedTasks}
+                  groups={groups}
+                  settings={settings}
+                  todayKey={liveNow.todayKey}
+                  currentHHMM={liveNow.currentHHMM}
+                  viewYear={viewYear}
+                  viewMonth={viewMonth}
+                  firstAddInputRef={firstBoardAddInputRef}
+                  onChangeMonth={(y, m) => {
+                    setViewYear(y);
+                    setViewMonth(m);
+                  }}
+                  onJumpToday={handleJumpToday}
+                  onAddTask={addTask}
+                  onUpdateTask={updateTask}
+                  onToggleDone={toggleDone}
+                  onCycleStatus={cycleStatus}
+                  onCyclePriority={cyclePriority}
+                  onDeleteTask={deleteTask}
+                  onAddGroup={addGroup}
+                  onDeleteGroup={deleteGroup}
+                  onJumpToDate={handleJumpToDateFromBoard}
+                />
+              </Suspense>
             )}
 
             {activeView === 'settings' && (
-              <SettingsView
-                taskCount={tasks.length}
-                groups={groups}
-                settings={settings}
-                dataPath={dataPath}
-                appVersion={appVersion}
-                updateState={updateState}
-                onUpdateSettings={updateSettings}
-                onAddGroup={addGroup}
-                onDeleteGroup={deleteGroup}
-                onCheckForUpdates={() => {
-                  if (window.tallyAPI) {
-                    void window.tallyAPI.checkForUpdates();
-                  } else {
-                    setUpdateState({
-                      status: 'not-available',
-                      version: appVersion,
-                      message: 'Updates are only available in the Windows desktop app.',
-                    });
-                  }
-                }}
-                onDownloadAndInstallUpdate={() => {
-                  if (window.tallyAPI) {
-                    void window.tallyAPI.downloadAndInstallUpdate();
-                  }
-                }}
-                onQuitAndInstall={() => {
-                  if (window.tallyAPI) {
-                    void window.tallyAPI.quitAndInstall();
-                  }
-                }}
-                onTestReminderPopup={() => {
-                  if (window.tallyAPI) {
-                    void window.tallyAPI.showReminderPopup({
-                      title: 'Take a quick stretch & review today’s tasks',
-                      body: 'Mini desktop reminders float outside Tally without interrupting your focus.',
-                      meta: 'Personal · Reminder preview',
-                      date: getTodayKey(),
-                    });
-                  }
-                }}
-                onToggleLaunchAtStartup={(enabled) => {
-                  updateSettings({ launchAtStartup: enabled });
-                  if (window.tallyAPI) {
-                    void window.tallyAPI.setLaunchAtStartup(enabled);
-                  }
-                }}
-                onSetZoom={setZoom}
-                onClearCompleted={clearCompleted}
-                onResetWorkspace={resetWorkspace}
-                onOpenWelcome={() => setActiveView('welcome')}
-              />
+              <Suspense fallback={<div className="py-section text-center text-body-sm text-on-surface-variant">Loading settings…</div>}>
+                <SettingsView
+                  taskCount={tasks.length}
+                  groups={groups}
+                  settings={settings}
+                  dataPath={dataPath}
+                  appVersion={appVersion}
+                  updateState={updateState}
+                  onUpdateSettings={updateSettings}
+                  onAddGroup={addGroup}
+                  onDeleteGroup={deleteGroup}
+                  onCheckForUpdates={() => {
+                    if (window.tallyAPI) {
+                      void window.tallyAPI.checkForUpdates();
+                    } else {
+                      setUpdateState({
+                        status: 'not-available',
+                        version: appVersion,
+                        message: 'Updates are only available in the Windows desktop app.',
+                      });
+                    }
+                  }}
+                  onDownloadAndInstallUpdate={() => {
+                    if (window.tallyAPI) {
+                      void window.tallyAPI.downloadAndInstallUpdate();
+                    }
+                  }}
+                  onQuitAndInstall={() => {
+                    if (window.tallyAPI) {
+                      void window.tallyAPI.quitAndInstall();
+                    }
+                  }}
+                  onTestReminderPopup={() => {
+                    if (window.tallyAPI) {
+                      void window.tallyAPI.showReminderPopup({
+                        title: 'Take a quick stretch & review today’s tasks',
+                        body: 'Mini desktop reminders float outside Tally without interrupting your focus.',
+                        meta: 'Personal · Reminder preview',
+                        date: getTodayKey(),
+                      });
+                    }
+                  }}
+                  onToggleLaunchAtStartup={(enabled) => {
+                    updateSettings({ launchAtStartup: enabled });
+                    if (window.tallyAPI) {
+                      void window.tallyAPI.setLaunchAtStartup(enabled);
+                    }
+                  }}
+                  onSetZoom={setZoom}
+                  onClearCompleted={clearCompleted}
+                  onResetWorkspace={resetWorkspace}
+                  onOpenWelcome={() => setActiveView('welcome')}
+                />
+              </Suspense>
             )}
           </div>
         </main>
