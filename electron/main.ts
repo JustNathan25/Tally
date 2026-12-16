@@ -419,7 +419,12 @@ function createWindow(): void {
   }
 
   mainWindow.once('ready-to-show', () => {
-    mainWindow?.show();
+    const launchedAtStartup = process.argv.includes('--startup');
+    if (launchedAtStartup && saved?.settings?.minimizeToTray === true) {
+      ensureTray();
+    } else {
+      mainWindow?.show();
+    }
 
     if (app.isPackaged && saved?.settings?.autoUpdate === true) {
       setTimeout(() => {
@@ -475,6 +480,21 @@ app.whenReady().then(() => {
 
   ipcMain.handle('tally:show-reminder-popup', (_event, payload: ReminderPopupPayload) => {
     showReminderPopup(payload);
+  });
+
+  ipcMain.handle('tally:set-launch-at-startup', (_event, enabled: boolean): boolean => {
+    try {
+      if (app.isPackaged) {
+        app.setLoginItemSettings({
+          openAtLogin: Boolean(enabled),
+          args: ['--startup'],
+        });
+      }
+      return true;
+    } catch (err) {
+      console.error('Failed to update Windows startup setting:', err);
+      return false;
+    }
   });
 
   ipcMain.handle('tally:check-for-updates', async (): Promise<UpdateStatePayload> => {

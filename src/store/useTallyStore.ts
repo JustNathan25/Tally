@@ -4,12 +4,14 @@ import {
   DEFAULT_SETTINGS,
   PRIORITY_ORDER,
   STATUS_ORDER,
+  type RecurrenceRule,
   type TallyData,
   type TallySettings,
   type Task,
   type TaskPriority,
   type TaskStatus,
 } from '../types';
+import { getNextRecurrenceDate } from '../utils/dates';
 import { applyThemeToDocument } from '../utils/theme';
 
 const LOCAL_STORAGE_KEY = 'tally-desktop-data-v1';
@@ -77,10 +79,39 @@ function hydrateData(raw: Partial<TallyData> | null): TallyData {
   };
 }
 
+function appendNextRecurrenceIfNeeded(tasks: Task[], completedTask: Task): Task[] {
+  const rule = completedTask.recurrence;
+  if (!rule || rule === 'none') return tasks;
+
+  const nextDate = getNextRecurrenceDate(completedTask.date, rule);
+  const alreadyExists = tasks.some(
+    (t) =>
+      t.title === completedTask.title &&
+      t.date === nextDate &&
+      t.recurrence === rule &&
+      t.status !== 'Done',
+  );
+  if (alreadyExists) return tasks;
+
+  const nextTask: Task = {
+    id: `t-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    title: completedTask.title,
+    ...(completedTask.notes ? { notes: completedTask.notes } : {}),
+    date: nextDate,
+    ...(completedTask.reminderTime ? { reminderTime: completedTask.reminderTime } : {}),
+    recurrence: rule,
+    status: 'Not started',
+    priority: completedTask.priority,
+    group: completedTask.group,
+  };
+  return [...tasks, nextTask];
+}
+
 export function useTallyStore() {
   const [data, setData] = useState<TallyData>(buildInitialData);
   const [isLoaded, setIsLoaded] = useState(false);
   const [dataPath, setDataPath] = useState<string>('Local storage');
+  const [lastDeleted, setLastDeleted] = useState<{ task: Task; index: number } | null>(null);
   const saveTimerRef = useRef<number | null>(null);
 
   // Hydrate from Electron IPC (Windows AppData) or localStorage fallback
@@ -154,6 +185,7 @@ export function useTallyStore() {
       notes?: string;
       date: string;
       reminderTime?: string;
+      recurrence?: RecurrenceRule;
       priority?: TaskPriority;
       group?: string;
       status?: TaskStatus;
@@ -162,6 +194,7 @@ export function useTallyStore() {
       if (!title) return;
       const notes = input.notes?.trim() ?? '';
       const reminderTime = input.reminderTime?.trim() ?? '';
+      const recurrence = input.recurrence && input.recurrence !== 'none' ? input.recurrence : undefined;
       setData((prev) => ({
         ...prev,
         tasks: [
@@ -172,6 +205,7 @@ export function useTallyStore() {
             ...(notes ? { notes } : {}),
             date: input.date,
             ...(reminderTime ? { reminderTime } : {}),
+            ...(recurrence ? { recurrence } : {}),
             status: input.status ?? 'Not started',
             priority: input.priority ?? prev.settings.defaultPriority,
             group: input.group ?? prev.settings.defaultGroup,
@@ -183,30 +217,48 @@ export function useTallyStore() {
   );
 
   const updateTask = useCallback((taskId: string, patch: Partial<Omit<Task, 'id'>>) => {
-    setData((prev) => ({
-      ...prev,
-      tasks: prev.tasks.map((t) => (t.id === taskId ? { ...t, ...patch } : t)),
-    }));
+    setData((prev) => {
+      const existing = prev.tasks.find((t) => t.id === taskId);
+      if (!existing) return prev;
+      const updatedTask: Task = { ...existing, ...patch };
+      if (updatedTask.recurrence === 'none') {
+        delete updatedTask.recurrence;
+      }
+      let nextTasks = prev.tasks.map((t) => (t.id === taskId ? updatedTask : t));
+      if (existing.status !== 'Done' && updatedTask.status === 'Done') {
+        nextTasks = appendNextRecurrenceIfNeeded(nextTasks, updatedTask);
+      }
+      return { ...prev, tasks: nextTasks };
+    });
   }, []);
 
   const toggleDone = useCallback((taskId: string) => {
-    setData((prev) => ({
-      ...prev,
-      tasks: prev.tasks.map((t) =>
-        t.id === taskId ? { ...t, status: t.status === 'Done' ? 'Working on it' : 'Done' } : t,
-      ),
-    }));
+    setData((prev) => {
+      const existing = prev.tasks.find((t) => t.id === taskId);
+      if (!existing) return prev;
+      const nextStatus: TaskStatus = existing.status === 'Done' ? 'Working on it' : 'Done';
+      const updatedTask: Task = { ...existing, status: nextStatus };
+      let nextTasks = prev.tasks.map((t) => (t.id === taskId ? updatedTask : t));
+      if (existing.status !== 'Done' && nextStatus === 'Done') {
+        nextTasks = appendNextRecurrenceIfNeeded(nextTasks, updatedTask);
+      }
+      return { ...prev, tasks: nextTasks };
+    });
   }, []);
 
   const cycleStatus = useCallback((taskId: string) => {
-    setData((prev) => ({
-      ...prev,
-      tasks: prev.tasks.map((t) => {
-        if (t.id !== taskId) return t;
-        const idx = STATUS_ORDER.indexOf(t.status);
-        return { ...t, status: STATUS_ORDER[(idx + 1) % STATUS_ORDER.length] };
-      }),
-    }));
+    setData((prev) => {
+      const existing = prev.tasks.find((t) => t.id === taskId);
+      if (!existing) return prev;
+      const idx = STATUS_ORDER.indexOf(existing.status);
+      const nextStatus = STATUS_ORDER[(idx + 1) % STATUS_ORDER.length];
+      const updatedTask: Task = { ...existing, status: nextStatus };
+      let nextTasks = prev.tasks.map((t) => (t.id === taskId ? updatedTask : t));
+      if (existing.status !== 'Done' && nextStatus === 'Done') {
+        nextTasks = appendNextRecurrenceIfNeeded(nextTasks, updatedTask);
+      }
+      return { ...prev, tasks: nextTasks };
+    });
   }, []);
 
   const cyclePriority = useCallback((taskId: string) => {
@@ -221,10 +273,37 @@ export function useTallyStore() {
   }, []);
 
   const deleteTask = useCallback((taskId: string) => {
-    setData((prev) => ({
-      ...prev,
-      tasks: prev.tasks.filter((t) => t.id !== taskId),
-    }));
+    setData((prev) => {
+      const idx = prev.tasks.findIndex((t) => t.id === taskId);
+      if (idx === -1) return prev;
+      const removed = prev.tasks[idx];
+      setLastDeleted({ task: removed, index: idx });
+      return {
+        ...prev,
+        tasks: prev.tasks.filter((t) => t.id !== taskId),
+      };
+    });
+  }, []);
+
+  const undoDelete = useCallback(() => {
+    setLastDeleted((current) => {
+      if (!current) return null;
+      setData((prev) => {
+        if (prev.tasks.some((t) => t.id === current.task.id)) return prev;
+        const nextTasks = [...prev.tasks];
+        const insertAt = Math.min(current.index, nextTasks.length);
+        nextTasks.splice(insertAt, 0, current.task);
+        return {
+          ...prev,
+          tasks: nextTasks,
+        };
+      });
+      return null;
+    });
+  }, []);
+
+  const dismissUndo = useCallback(() => {
+    setLastDeleted(null);
   }, []);
 
   const addGroup = useCallback((groupName: string) => {
@@ -300,6 +379,9 @@ export function useTallyStore() {
     cycleStatus,
     cyclePriority,
     deleteTask,
+    lastDeleted,
+    undoDelete,
+    dismissUndo,
     addGroup,
     deleteGroup,
     updateSettings,

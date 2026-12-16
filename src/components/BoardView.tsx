@@ -1,13 +1,24 @@
 import { type FormEvent, type RefObject, useEffect, useMemo, useState } from 'react';
 import {
   PRIORITY_CLASSES,
+  RECURRENCE_LABELS,
   STATUS_CLASSES,
+  type RecurrenceRule,
   type TallySettings,
   type Task,
   type TaskPriority,
   type TaskStatus,
 } from '../types';
-import { MONTH_NAMES, formatHumanDate, formatShortDate, formatTime12h, getTodayKey, parseDateKey } from '../utils/dates';
+import {
+  MONTH_NAMES,
+  formatHumanDate,
+  formatShortDate,
+  formatTime12h,
+  getCurrentTimeHHMM,
+  getTodayKey,
+  isTaskOverdue,
+  parseDateKey,
+} from '../utils/dates';
 
 export type BoardSortOption =
   | 'date-asc'
@@ -30,6 +41,7 @@ interface BoardViewProps {
     notes?: string;
     date: string;
     reminderTime?: string;
+    recurrence?: RecurrenceRule;
     priority: TaskPriority;
     group: string;
   }) => void;
@@ -100,6 +112,7 @@ export function BoardView({
   onJumpToDate,
 }: BoardViewProps) {
   const todayKey = getTodayKey();
+  const currentHHMM = getCurrentTimeHHMM();
   const monthPrefix = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-`;
 
   const [scope, setScope] = useState<'month' | 'all'>('month');
@@ -112,6 +125,7 @@ export function BoardView({
   const [newNotes, setNewNotes] = useState('');
   const [newDate, setNewDate] = useState(todayKey);
   const [newReminderTime, setNewReminderTime] = useState('');
+  const [newRecurrence, setNewRecurrence] = useState<RecurrenceRule>('none');
   const [newPriority, setNewPriority] = useState<TaskPriority>(settings.defaultPriority);
   const [newGroup, setNewGroup] = useState<string>(settings.defaultGroup);
   const [composeError, setComposeError] = useState('');
@@ -222,6 +236,7 @@ export function BoardView({
       notes: finalNotes,
       date: targetDate,
       reminderTime: newReminderTime || undefined,
+      recurrence: newRecurrence !== 'none' ? newRecurrence : undefined,
       priority: newPriority,
       group: targetGroup,
     });
@@ -242,6 +257,7 @@ export function BoardView({
     setNewTitle('');
     setNewNotes('');
     setNewReminderTime('');
+    setNewRecurrence('none');
   };
 
   const handleCreateGroup = (e: FormEvent) => {
@@ -557,6 +573,26 @@ export function BoardView({
                 className="bg-transparent border-none p-0 font-mono text-mono-sm text-on-surface focus:ring-0"
               />
             </label>
+            <label
+              className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-surface-container-low border border-outline-variant text-on-surface-variant"
+              title="Repeat schedule"
+            >
+              <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
+                repeat
+              </span>
+              <select
+                aria-label="Repeat schedule"
+                value={newRecurrence}
+                onChange={(e) => setNewRecurrence(e.target.value as RecurrenceRule)}
+                className="bg-transparent border-none py-0 pl-0 pr-5 font-label text-label-md text-on-surface focus:ring-0"
+              >
+                {(Object.keys(RECURRENCE_LABELS) as RecurrenceRule[]).map((rule) => (
+                  <option key={rule} value={rule} className="bg-surface-container-lowest text-on-surface">
+                    {RECURRENCE_LABELS[rule]}
+                  </option>
+                ))}
+              </select>
+            </label>
             <select
               aria-label="Priority"
               value={newPriority}
@@ -603,15 +639,18 @@ export function BoardView({
             {filteredAndSorted.map((t) => {
               const isDone = t.status === 'Done';
               const isToday = t.date === todayKey;
+              const overdue = isTaskOverdue(t, todayKey, currentHHMM);
               const isEditingTitle = editingTitleId === t.id;
               const isEditingNotes = editingNotesId === t.id;
 
               return (
                 <article
                   key={t.id}
-                  className={`rounded-md bg-surface-container-lowest border border-outline-variant hover:border-primary p-gutter-lg flex flex-col justify-between gap-gutter-md shadow-sm transition-colors duration-state-change ease-state-change ${
-                    isDone ? 'opacity-80' : ''
-                  }`}
+                  className={`rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md shadow-sm transition-colors duration-state-change ease-state-change ${
+                    overdue
+                      ? 'bg-secondary/5 border border-secondary/60 hover:border-secondary'
+                      : 'bg-surface-container-lowest border border-outline-variant hover:border-primary'
+                  } ${isDone ? 'opacity-80' : ''}`}
                 >
                   {/* Top: Checkbox, Title, Delete */}
                   <div className="flex flex-col gap-gutter-sm">
@@ -732,10 +771,33 @@ export function BoardView({
                         </button>
                       </div>
 
-                      <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-full bg-surface-container font-label text-label-sm text-on-surface-variant">
-                        <span className={`w-1.5 h-1.5 rounded-full ${getGroupDot(t.group)}`} aria-hidden="true" />
-                        <span>{t.group}</span>
-                      </span>
+                      <div className="flex items-center gap-gutter-xs">
+                        {t.recurrence && t.recurrence !== 'none' && (
+                          <span
+                            className="inline-flex items-center gap-0.5 px-gutter-xs py-0.5 rounded-full bg-surface-variant font-label text-label-sm text-primary"
+                            title={`Repeats ${RECURRENCE_LABELS[t.recurrence].toLowerCase()}`}
+                          >
+                            <span className="material-symbols-outlined text-[12px]" aria-hidden="true">
+                              repeat
+                            </span>
+                            <span>{RECURRENCE_LABELS[t.recurrence]}</span>
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (groups.length <= 1) return;
+                            const idx = groups.indexOf(t.group);
+                            const next = groups[(idx + 1) % groups.length];
+                            onUpdateTask(t.id, { group: next });
+                          }}
+                          title="Click to switch category"
+                          className="inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-full bg-surface-container hover:bg-surface-variant font-label text-label-sm text-on-surface-variant hover:text-primary transition-colors duration-state-change ease-state-change"
+                        >
+                          <span className={`w-1.5 h-1.5 rounded-full ${getGroupDot(t.group)}`} aria-hidden="true" />
+                          <span>{t.group}</span>
+                        </button>
+                      </div>
                     </div>
 
                     <div className="flex items-center justify-between gap-gutter-sm">
@@ -744,7 +806,11 @@ export function BoardView({
                         onClick={() => onJumpToDate(t.date)}
                         title="Open this date on the calendar"
                         className={`inline-flex items-center gap-gutter-xs font-mono text-mono-sm tabular-nums hover:underline ${
-                          isToday ? 'text-primary font-medium' : 'text-on-surface-variant hover:text-primary'
+                          overdue
+                            ? 'text-secondary font-medium'
+                            : isToday
+                              ? 'text-primary font-medium'
+                              : 'text-on-surface-variant hover:text-primary'
                         }`}
                       >
                         <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
@@ -752,7 +818,7 @@ export function BoardView({
                         </span>
                         <span>
                           {formatHumanDate(t.date)}
-                          {isToday ? ' · Today' : ''}
+                          {overdue ? ' · Overdue' : isToday ? ' · Today' : ''}
                         </span>
                       </button>
 

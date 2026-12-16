@@ -67,6 +67,24 @@ export function formatTime12h(hhmm: string): string {
   return `${hour12}:${String(m).padStart(2, '0')} ${suffix}`;
 }
 
+export function getCurrentTimeHHMM(): string {
+  const now = new Date();
+  return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+}
+
+export function isTaskOverdue(
+  task: { date: string; status: string; reminderTime?: string },
+  todayKey = getTodayKey(),
+  currentHHMM = getCurrentTimeHHMM(),
+): boolean {
+  if (task.status === 'Done') return false;
+  if (task.date < todayKey) return true;
+  if (task.date === todayKey && task.reminderTime && task.reminderTime < currentHHMM) {
+    return true;
+  }
+  return false;
+}
+
 export function addMinutesToTime(hhmm: string, minutesToAdd: number): string {
   const [hStr, mStr] = hhmm.split(':');
   const total = Number(hStr) * 60 + Number(mStr) + minutesToAdd;
@@ -74,4 +92,36 @@ export function addMinutesToTime(hhmm: string, minutesToAdd: number): string {
   const h = Math.floor(wrapped / 60);
   const m = wrapped % 60;
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+export function getNextRecurrenceDate(
+  dateKey: string,
+  rule: 'daily' | 'weekdays' | 'weekly' | 'monthly',
+): string {
+  const dt = parseDateKey(dateKey);
+
+  if (rule === 'daily') {
+    dt.setDate(dt.getDate() + 1);
+    return dateToKey(dt);
+  }
+
+  if (rule === 'weekdays') {
+    dt.setDate(dt.getDate() + 1);
+    while (dt.getDay() === 0 || dt.getDay() === 6) {
+      dt.setDate(dt.getDate() + 1);
+    }
+    return dateToKey(dt);
+  }
+
+  if (rule === 'weekly') {
+    dt.setDate(dt.getDate() + 7);
+    return dateToKey(dt);
+  }
+
+  // Monthly: clamp to last day of target month (e.g. Jan 31 -> Feb 28/29)
+  const targetYear = dt.getFullYear() + (dt.getMonth() === 11 ? 1 : 0);
+  const targetMonth = (dt.getMonth() + 1) % 12;
+  const maxDay = new Date(targetYear, targetMonth + 1, 0).getDate();
+  const clampedDay = Math.min(dt.getDate(), maxDay);
+  return formatDateKey(targetYear, targetMonth, clampedDay);
 }

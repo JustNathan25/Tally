@@ -1,12 +1,19 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import type { ActiveView, UpdateState } from './types';
 import { useTallyStore } from './store/useTallyStore';
-import { addMinutesToTime, formatTime12h, getTodayKey, parseDateKey } from './utils/dates';
+import {
+  addMinutesToTime,
+  formatTime12h,
+  getCurrentTimeHHMM,
+  getTodayKey,
+  parseDateKey,
+} from './utils/dates';
 import { TopBar } from './components/TopBar';
 import { LeftHoverSidebar } from './components/LeftHoverSidebar';
 import { CalendarView } from './components/CalendarView';
 import { BoardView } from './components/BoardView';
 import { SettingsView } from './components/SettingsView';
+import { UndoToast } from './components/UndoToast';
 
 const WelcomeScreen = lazy(() =>
   import('./components/WelcomeScreen').then((m) => ({ default: m.WelcomeScreen })),
@@ -25,6 +32,9 @@ export function App() {
     cycleStatus,
     cyclePriority,
     deleteTask,
+    lastDeleted,
+    undoDelete,
+    dismissUndo,
     addGroup,
     deleteGroup,
     updateSettings,
@@ -44,6 +54,7 @@ export function App() {
 
   const inspectorInputRef = useRef<HTMLInputElement | null>(null);
   const firstBoardAddInputRef = useRef<HTMLInputElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const notifiedKeysRef = useRef<Set<string>>(new Set());
 
   // Subscribe to Electron auto-updater & reminder popup action events
@@ -77,28 +88,37 @@ export function App() {
     };
   }, [updateTask]);
 
-  // Background reminder check loop (every 15 seconds)
+  // Background reminder & missed same-day catch-up loop (every 15 seconds)
   useEffect(() => {
     if (!isLoaded || !settings.remindersEnabled || !window.tallyAPI) return;
 
     const checkDueReminders = () => {
-      const nowDt = new Date();
       const today = getTodayKey();
-      const currentHHMM = `${String(nowDt.getHours()).padStart(2, '0')}:${String(nowDt.getMinutes()).padStart(2, '0')}`;
+      const currentHHMM = getCurrentTimeHHMM();
 
-      for (const task of tasks) {
-        if (task.status === 'Done' || !task.reminderTime) continue;
-        if (task.date !== today || task.reminderTime !== currentHHMM) continue;
+      // Catch up on missed same-day reminders (<= currentHHMM) as well as exact-minute reminders
+      const dueTasks = tasks
+        .filter(
+          (task) =>
+            task.status !== 'Done' &&
+            Boolean(task.reminderTime) &&
+            task.date === today &&
+            (task.reminderTime as string) <= currentHHMM,
+        )
+        .sort((a, b) => (a.reminderTime ?? '').localeCompare(b.reminderTime ?? ''));
 
-        const key = `${task.id}@${task.date}@${task.reminderTime}`;
+      for (const task of dueTasks) {
+        const reminderTime = task.reminderTime as string;
+        const key = `${task.id}@${task.date}@${reminderTime}`;
         if (notifiedKeysRef.current.has(key)) continue;
         notifiedKeysRef.current.add(key);
 
+        const isMissed = reminderTime < currentHHMM;
         void window.tallyAPI?.showReminderPopup({
           taskId: task.id,
           title: task.title,
           body: task.notes,
-          meta: `${task.group} · ${task.priority} · ${formatTime12h(task.reminderTime)}`,
+          meta: `${task.group} · ${isMissed ? 'Missed' : task.priority} · ${formatTime12h(reminderTime)}`,
           date: task.date,
         });
         break;
@@ -109,6 +129,101 @@ export function App() {
     const timer = window.setInterval(checkDueReminders, 15000);
     return () => window.clearInterval(timer);
   }, [isLoaded, settings.remindersEnabled, tasks]);
+
+  // Auto-dismiss Undo Delete toast after 4 seconds & wire Ctrl+Z shortcut
+  useEffect(() => {
+    if (!lastDeleted) return;
+
+    const timer = window.setTimeout(() => {
+      dismissUndo();
+    }, 4000);
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
+        const target = e.target as HTMLElement | null;
+        const isTyping =
+          target &&
+          (target.tagName === 'INPUT' ||
+            target.tagName === 'TEXTAREA' ||
+            target.isContentEditable);
+        if (isTyping) return;
+        e.preventDefault();
+        undoDelete();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [lastDeleted, undoDelete, dismissUndo]);
+
+  // Global desktop keyboard shortcuts (Ctrl+K, N, 1/2/3, T)
+  useEffect(() => {
+    if (activeView === 'welcome') return;
+
+    const handleGlobalShortcuts = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isTyping =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+
+      // Ctrl+K / Cmd+K: focus global search
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        if (activeView === 'settings') {
+          setActiveView('calendar');
+          window.setTimeout(() => {
+            searchInputRef.current?.focus();
+            searchInputRef.current?.select();
+          }, 30);
+        } else {
+          searchInputRef.current?.focus();
+          searchInputRef.current?.select();
+        }
+        return;
+      }
+
+      // Single-key shortcuts only when not typing and no modifier keys held
+      if (isTyping || e.ctrlKey || e.metaKey || e.altKey) return;
+
+      const key = e.key.toLowerCase();
+      if (key === '1') {
+        e.preventDefault();
+        setActiveView('calendar');
+      } else if (key === '2') {
+        e.preventDefault();
+        setActiveView('board');
+      } else if (key === '3') {
+        e.preventDefault();
+        setActiveView('settings');
+      } else if (key === 't') {
+        e.preventDefault();
+        const today = new Date();
+        setViewYear(today.getFullYear());
+        setViewMonth(today.getMonth());
+        setSelectedDateKey(getTodayKey());
+        if (activeView === 'settings') setActiveView('calendar');
+      } else if (key === 'n') {
+        e.preventDefault();
+        if (activeView === 'board') {
+          firstBoardAddInputRef.current?.focus();
+        } else {
+          setActiveView('calendar');
+          window.setTimeout(() => {
+            inspectorInputRef.current?.focus();
+          }, 30);
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleGlobalShortcuts);
+    return () => window.removeEventListener('keydown', handleGlobalShortcuts);
+  }, [activeView]);
 
   // Route to Calendar automatically on subsequent launches once loaded
   useEffect(() => {
@@ -184,6 +299,7 @@ export function App() {
         activeView={activeView}
         searchQuery={searchQuery}
         updateState={updateState}
+        searchInputRef={searchInputRef}
         onSearchChange={setSearchQuery}
         onSwitchView={setActiveView}
         onQuickAdd={handleQuickAdd}
@@ -290,6 +406,12 @@ export function App() {
                     });
                   }
                 }}
+                onToggleLaunchAtStartup={(enabled) => {
+                  updateSettings({ launchAtStartup: enabled });
+                  if (window.tallyAPI) {
+                    void window.tallyAPI.setLaunchAtStartup(enabled);
+                  }
+                }}
                 onClearCompleted={clearCompleted}
                 onResetWorkspace={resetWorkspace}
                 onOpenWelcome={() => setActiveView('welcome')}
@@ -298,6 +420,14 @@ export function App() {
           </div>
         </main>
       </div>
+
+      {lastDeleted && (
+        <UndoToast
+          taskTitle={lastDeleted.task.title}
+          onUndo={undoDelete}
+          onDismiss={dismissUndo}
+        />
+      )}
     </div>
   );
 }

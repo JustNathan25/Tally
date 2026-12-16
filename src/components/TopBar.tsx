@@ -1,3 +1,4 @@
+import type { RefObject } from 'react';
 import type { ActiveView, UpdateState } from '../types';
 import { TallyLogo } from './TallyLogo';
 
@@ -5,6 +6,7 @@ interface TopBarProps {
   activeView: ActiveView;
   searchQuery: string;
   updateState: UpdateState;
+  searchInputRef: RefObject<HTMLInputElement>;
   onSearchChange: (q: string) => void;
   onSwitchView: (view: ActiveView) => void;
   onQuickAdd: () => void;
@@ -14,6 +16,7 @@ export function TopBar({
   activeView,
   searchQuery,
   updateState,
+  searchInputRef,
   onSearchChange,
   onSwitchView,
   onQuickAdd,
@@ -107,10 +110,17 @@ export function TopBar({
                   search
                 </span>
                 <input
+                  ref={searchInputRef}
                   type="search"
                   value={searchQuery}
                   onChange={(e) => onSearchChange(e.target.value)}
-                  placeholder="Filter tasks..."
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      onSearchChange('');
+                      e.currentTarget.blur();
+                    }
+                  }}
+                  placeholder="Filter tasks... (Ctrl+K)"
                   aria-label="Filter tasks"
                   className="w-48 lg:w-56 pl-9 pr-3 py-gutter-xs rounded bg-surface-container-low border border-outline-variant font-body text-body-sm text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent focus:bg-surface-container-lowest transition-colors duration-state-change ease-state-change"
                 />

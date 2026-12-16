@@ -1,5 +1,6 @@
 export type TaskStatus = 'Not started' | 'Working on it' | 'Done' | 'Stuck';
 export type TaskPriority = 'Low' | 'Medium' | 'High';
+export type RecurrenceRule = 'none' | 'daily' | 'weekdays' | 'weekly' | 'monthly';
 export type ThemeMode = 'light' | 'dark';
 export type WeekStart = 'sun' | 'mon';
 export type ActiveView = 'welcome' | 'calendar' | 'board' | 'settings';
@@ -10,6 +11,7 @@ export interface Task {
   notes?: string;
   date: string; // YYYY-MM-DD
   reminderTime?: string; // HH:mm (24-hour)
+  recurrence?: RecurrenceRule;
   status: TaskStatus;
   priority: TaskPriority;
   group: string;
@@ -34,6 +36,7 @@ export interface TallySettings {
   autoUpdate: boolean;
   remindersEnabled: boolean;
   minimizeToTray: boolean;
+  launchAtStartup: boolean;
 }
 
 export interface ReminderPopupPayload {
@@ -83,6 +86,7 @@ export interface TallyElectronAPI {
   onUpdateStatus: (callback: (state: UpdateState) => void) => () => void;
   showReminderPopup: (payload: ReminderPopupPayload) => Promise<void>;
   onReminderAction: (callback: (payload: ReminderActionPayload) => void) => () => void;
+  setLaunchAtStartup: (enabled: boolean) => Promise<boolean>;
   platform: string;
 }
 
@@ -94,6 +98,14 @@ declare global {
 
 export const STATUS_ORDER: TaskStatus[] = ['Not started', 'Working on it', 'Done', 'Stuck'];
 export const PRIORITY_ORDER: TaskPriority[] = ['Low', 'Medium', 'High'];
+
+export const RECURRENCE_LABELS: Record<RecurrenceRule, string> = {
+  none: 'No repeat',
+  daily: 'Daily',
+  weekdays: 'Weekdays',
+  weekly: 'Weekly',
+  monthly: 'Monthly',
+};
 
 export const STATUS_CLASSES: Record<TaskStatus, string> = {
   Done: 'bg-status-done text-on-status-done',
@@ -149,4 +161,5 @@ export const DEFAULT_SETTINGS: TallySettings = {
   autoUpdate: false,
   remindersEnabled: true,
   minimizeToTray: false,
+  launchAtStartup: false,
 };

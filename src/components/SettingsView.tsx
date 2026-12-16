@@ -20,6 +20,7 @@ interface SettingsViewProps {
   onDownloadAndInstallUpdate: () => void;
   onQuitAndInstall: () => void;
   onTestReminderPopup: () => void;
+  onToggleLaunchAtStartup: (enabled: boolean) => void;
   onClearCompleted: () => void;
   onResetWorkspace: () => void;
   onOpenWelcome: () => void;
@@ -39,6 +40,7 @@ export function SettingsView({
   onDownloadAndInstallUpdate,
   onQuitAndInstall,
   onTestReminderPopup,
+  onToggleLaunchAtStartup,
   onClearCompleted,
   onResetWorkspace,
   onOpenWelcome,
@@ -560,6 +562,29 @@ export function SettingsView({
                 onUpdateSettings({ minimizeToTray: e.target.checked });
                 flashSaved(
                   e.target.checked ? 'System tray mode enabled' : 'System tray mode disabled',
+                );
+              }}
+              className="w-4 h-4 rounded border-outline text-primary focus:ring-primary bg-surface-container-low"
+            />
+          </label>
+
+          <label className="py-gutter-md flex items-center justify-between gap-gutter-md cursor-pointer">
+            <div className="flex flex-col gap-gutter-xs">
+              <span className="font-label text-label-lg text-on-surface">
+                Launch Tally on Windows startup
+              </span>
+              <span className="font-body text-body-sm text-on-surface-variant">
+                Start Tally automatically when you sign in (starts quietly in the tray if system
+                tray mode is enabled)
+              </span>
+            </div>
+            <input
+              type="checkbox"
+              checked={settings.launchAtStartup}
+              onChange={(e) => {
+                onToggleLaunchAtStartup(e.target.checked);
+                flashSaved(
+                  e.target.checked ? 'Windows startup enabled' : 'Windows startup disabled',
                 );
               }}
               className="w-4 h-4 rounded border-outline text-primary focus:ring-primary bg-surface-container-low"

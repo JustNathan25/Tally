@@ -27,5 +27,7 @@ contextBridge.exposeInMainWorld('tallyAPI', {
       ipcRenderer.removeListener('tally:reminder-action', listener);
     };
   },
+  setLaunchAtStartup: (enabled: boolean) =>
+    ipcRenderer.invoke('tally:set-launch-at-startup', enabled),
   platform: process.platform,
 });

@@ -1,8 +1,10 @@
 import { type FormEvent, type RefObject, useEffect, useState } from 'react';
 import {
   PRIORITY_CLASSES,
+  RECURRENCE_LABELS,
   STATUS_CLASSES,
   STATUS_DOT_CLASSES,
+  type RecurrenceRule,
   type TallySettings,
   type Task,
   type TaskPriority,
@@ -12,7 +14,9 @@ import {
   formatDateKey,
   formatHumanDate,
   formatShortDate,
+  getCurrentTimeHHMM,
   getTodayKey,
+  isTaskOverdue,
   parseDateKey,
 } from '../utils/dates';
 
@@ -32,6 +36,7 @@ interface CalendarViewProps {
     notes?: string;
     date: string;
     reminderTime?: string;
+    recurrence?: RecurrenceRule;
     priority: TaskPriority;
     group: string;
   }) => void;
@@ -61,9 +66,11 @@ export function CalendarView({
   onDeleteTask,
 }: CalendarViewProps) {
   const todayKey = getTodayKey();
+  const currentHHMM = getCurrentTimeHHMM();
   const [newTitle, setNewTitle] = useState('');
   const [newNotes, setNewNotes] = useState('');
   const [newReminderTime, setNewReminderTime] = useState('');
+  const [newRecurrence, setNewRecurrence] = useState<RecurrenceRule>('none');
   const [newPriority, setNewPriority] = useState<TaskPriority>(settings.defaultPriority);
   const [newGroup, setNewGroup] = useState<string>(settings.defaultGroup);
   const [dragOverDate, setDragOverDate] = useState<string | null>(null);
@@ -138,6 +145,10 @@ export function CalendarView({
   const selectedDayTasks = visibleTasks.filter((t) => t.date === selectedDateKey);
   const doneCount = selectedDayTasks.filter((t) => t.status === 'Done').length;
 
+  const overdueTasks = visibleTasks
+    .filter((t) => isTaskOverdue(t, todayKey, currentHHMM))
+    .sort((a, b) => a.date.localeCompare(b.date));
+
   const upcomingTasks = visibleTasks
     .filter((t) => t.date > todayKey && t.status !== 'Done')
     .sort((a, b) => a.date.localeCompare(b.date))
@@ -168,12 +179,14 @@ export function CalendarView({
       notes: newNotes.trim(),
       date: selectedDateKey,
       reminderTime: newReminderTime || undefined,
+      recurrence: newRecurrence !== 'none' ? newRecurrence : undefined,
       priority: newPriority,
       group: newGroup,
     });
     setNewTitle('');
     setNewNotes('');
     setNewReminderTime('');
+    setNewRecurrence('none');
   };
 
   const handleJumpToDate = (dateKey: string) => {
@@ -331,31 +344,48 @@ export function CalendarView({
                     </div>
 
                     <div className="flex flex-col gap-gutter-xs w-full mt-gutter-xs">
-                      {shown.map((t) => (
-                        <div
-                          key={t.id}
-                          draggable
-                          onDragStart={(e) => {
-                            e.stopPropagation();
-                            e.dataTransfer.setData('text/plain', t.id);
-                            e.dataTransfer.effectAllowed = 'move';
-                          }}
-                          title="Drag to another day to reschedule"
-                          className="flex items-center gap-gutter-xs px-gutter-xs py-0.5 rounded-sm bg-surface-container text-left w-full overflow-hidden cursor-grab active:cursor-grabbing"
-                        >
-                          <span
-                            className={`w-2 h-2 rounded-full shrink-0 ${STATUS_DOT_CLASSES[t.status]}`}
-                            aria-hidden="true"
-                          />
-                          <span
-                            className={`font-label text-label-md text-on-surface truncate ${
-                              t.status === 'Done' ? 'line-through opacity-65' : ''
+                      {shown.map((t) => {
+                        const overdue = isTaskOverdue(t, todayKey, currentHHMM);
+                        return (
+                          <div
+                            key={t.id}
+                            draggable
+                            onDragStart={(e) => {
+                              e.stopPropagation();
+                              e.dataTransfer.setData('text/plain', t.id);
+                              e.dataTransfer.effectAllowed = 'move';
+                            }}
+                            title={
+                              overdue
+                                ? 'Overdue — drag to another day to reschedule'
+                                : 'Drag to another day to reschedule'
+                            }
+                            className={`flex items-center gap-gutter-xs px-gutter-xs py-0.5 rounded-sm text-left w-full overflow-hidden cursor-grab active:cursor-grabbing ${
+                              overdue
+                                ? 'bg-secondary/15 border border-secondary/35'
+                                : 'bg-surface-container'
                             }`}
                           >
-                            {t.title}
-                          </span>
-                        </div>
-                      ))}
+                            <span
+                              className={`w-2 h-2 rounded-full shrink-0 ${
+                                overdue ? 'bg-secondary' : STATUS_DOT_CLASSES[t.status]
+                              }`}
+                              aria-hidden="true"
+                            />
+                            <span
+                              className={`font-label text-label-md truncate ${
+                                t.status === 'Done'
+                                  ? 'text-on-surface line-through opacity-65'
+                                  : overdue
+                                    ? 'text-secondary font-medium'
+                                    : 'text-on-surface'
+                              }`}
+                            >
+                              {t.title}
+                            </span>
+                          </div>
+                        );
+                      })}
                       {overflow > 0 && (
                         <span className="font-label text-label-md text-on-surface-variant px-gutter-xs">
                           +{overflow} more
@@ -383,6 +413,17 @@ export function CalendarView({
                     upcoming
                   </span>
                   <h2 className="font-title text-title-md text-on-surface">Upcoming Tasks</h2>
+                  {overdueTasks.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => handleJumpToDate(overdueTasks[0].date)}
+                      title="Jump to earliest overdue task"
+                      className="inline-flex items-center gap-1 px-gutter-sm py-0.5 rounded-full bg-secondary/15 text-secondary font-label text-label-sm hover:bg-secondary/25 transition-colors duration-state-change ease-state-change tabular-nums"
+                    >
+                      <span className="w-1.5 h-1.5 rounded-full bg-secondary" aria-hidden="true" />
+                      <span>{overdueTasks.length} overdue</span>
+                    </button>
+                  )}
                 </div>
                 <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums">
                   {upcomingTasks.length === 0
@@ -482,6 +523,7 @@ export function CalendarView({
               selectedDayTasks.map((t) => {
                 const isDone = t.status === 'Done';
                 const isEditing = editingTaskId === t.id;
+                const overdue = isTaskOverdue(t, todayKey, currentHHMM);
 
                 return (
                   <article
@@ -491,7 +533,11 @@ export function CalendarView({
                       e.dataTransfer.setData('text/plain', t.id);
                       e.dataTransfer.effectAllowed = 'move';
                     }}
-                    className="rounded bg-surface-container-lowest border border-outline-variant p-gutter-md hover:border-primary transition-colors duration-state-change ease-state-change flex flex-col gap-gutter-sm"
+                    className={`rounded p-gutter-md transition-colors duration-state-change ease-state-change flex flex-col gap-gutter-sm ${
+                      overdue
+                        ? 'bg-secondary/5 border border-secondary/60 hover:border-secondary'
+                        : 'bg-surface-container-lowest border border-outline-variant hover:border-primary'
+                    }`}
                   >
                     <div className="flex items-start justify-between gap-gutter-sm">
                       <div className="flex items-start gap-gutter-sm min-w-0 flex-1">
@@ -539,9 +585,35 @@ export function CalendarView({
                             </h3>
                           )}
                           <div className="flex items-center gap-gutter-sm flex-wrap">
-                            <span className="font-label text-label-md text-on-surface-variant">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (groups.length <= 1) return;
+                                const idx = groups.indexOf(t.group);
+                                const next = groups[(idx + 1) % groups.length];
+                                onUpdateTask(t.id, { group: next });
+                              }}
+                              title="Click to switch category"
+                              className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-surface-container hover:bg-surface-variant font-label text-label-sm text-on-surface-variant hover:text-primary transition-colors duration-state-change ease-state-change"
+                            >
                               {t.group}
-                            </span>
+                            </button>
+                            {overdue && (
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded-sm bg-secondary/15 text-secondary font-label text-label-sm">
+                                Overdue
+                              </span>
+                            )}
+                            {t.recurrence && t.recurrence !== 'none' && (
+                              <span
+                                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-sm bg-surface-variant text-primary font-label text-label-sm"
+                                title={`Repeats ${RECURRENCE_LABELS[t.recurrence].toLowerCase()}`}
+                              >
+                                <span className="material-symbols-outlined text-[12px]" aria-hidden="true">
+                                  repeat
+                                </span>
+                                <span>{RECURRENCE_LABELS[t.recurrence]}</span>
+                              </span>
+                            )}
                             <input
                               type="date"
                               value={t.date}
@@ -678,7 +750,7 @@ export function CalendarView({
               aria-label="Optional note details"
               className="w-full resize-none px-gutter-md py-gutter-xs rounded bg-surface-container-low border border-outline-variant font-body text-body-sm text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent focus:bg-surface-container-lowest transition-colors duration-state-change ease-state-change"
             />
-            <div className="flex items-center gap-gutter-sm">
+            <div className="flex items-center gap-gutter-sm flex-wrap">
               <label className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-surface-container-low border border-outline-variant text-on-surface-variant">
                 <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
                   notifications
@@ -692,9 +764,23 @@ export function CalendarView({
                   className="bg-transparent border-none p-0 font-mono text-mono-sm text-on-surface focus:ring-0"
                 />
               </label>
-              <span className="font-body text-label-sm text-on-surface-variant">
-                Optional reminder time
-              </span>
+              <label className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-surface-container-low border border-outline-variant text-on-surface-variant">
+                <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
+                  repeat
+                </span>
+                <select
+                  aria-label="Repeat schedule"
+                  value={newRecurrence}
+                  onChange={(e) => setNewRecurrence(e.target.value as RecurrenceRule)}
+                  className="bg-transparent border-none py-0 pl-0 pr-5 font-label text-label-md text-on-surface focus:ring-0"
+                >
+                  {(Object.keys(RECURRENCE_LABELS) as RecurrenceRule[]).map((rule) => (
+                    <option key={rule} value={rule} className="bg-surface-container-lowest text-on-surface">
+                      {RECURRENCE_LABELS[rule]}
+                    </option>
+                  ))}
+                </select>
+              </label>
             </div>
             <div className="flex items-center justify-between gap-gutter-sm">
               <div className="flex items-center gap-gutter-sm min-w-0">
