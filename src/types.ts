@@ -115,7 +115,7 @@ export const PALETTE_PRESETS: Record<string, { label: string; colors: CustomColo
   },
 };
 
-export const DEFAULT_GROUPS = ['Launch', 'Product', 'Life Admin'];
+export const DEFAULT_GROUPS = ['Personal', 'Work', 'Study', 'Errands'];
 
 export const DEFAULT_SETTINGS: TallySettings = {
   themeMode: 'light',
@@ -124,7 +124,7 @@ export const DEFAULT_SETTINGS: TallySettings = {
   weekStartsOn: 'sun',
   showCompleted: true,
   showUpcoming: true,
-  defaultGroup: 'Launch',
+  defaultGroup: 'Personal',
   defaultPriority: 'Medium',
   hasSeenWelcome: false,
   autoUpdate: false,

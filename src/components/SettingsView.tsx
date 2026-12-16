@@ -14,6 +14,8 @@ interface SettingsViewProps {
   appVersion: string;
   updateState: UpdateState;
   onUpdateSettings: (patch: Partial<TallySettings>) => void;
+  onAddGroup: (groupName: string) => void;
+  onDeleteGroup: (groupName: string) => void;
   onCheckForUpdates: () => void;
   onDownloadAndInstallUpdate: () => void;
   onQuitAndInstall: () => void;
@@ -30,6 +32,8 @@ export function SettingsView({
   appVersion,
   updateState,
   onUpdateSettings,
+  onAddGroup,
+  onDeleteGroup,
   onCheckForUpdates,
   onDownloadAndInstallUpdate,
   onQuitAndInstall,
@@ -38,6 +42,7 @@ export function SettingsView({
   onOpenWelcome,
 }: SettingsViewProps) {
   const [savedMessage, setSavedMessage] = useState('Preferences saved');
+  const [newCategoryName, setNewCategoryName] = useState('');
 
   const flashSaved = (label: string) => {
     setSavedMessage(label);
@@ -266,7 +271,7 @@ export function SettingsView({
               Today
             </span>
             <span className="px-gutter-md py-gutter-xs rounded-sm bg-tertiary text-on-tertiary font-label text-label-md">
-              Launch
+              Personal
             </span>
             <span className="px-gutter-md py-gutter-xs rounded-sm bg-status-done text-on-status-done font-label text-label-md">
               Done
@@ -385,14 +390,14 @@ export function SettingsView({
               htmlFor="pref-default-group"
               className="font-label text-label-md text-on-surface-variant"
             >
-              Default group
+              Default category
             </label>
             <select
               id="pref-default-group"
               value={settings.defaultGroup}
               onChange={(e) => {
                 onUpdateSettings({ defaultGroup: e.target.value });
-                flashSaved('Default group updated');
+                flashSaved('Default category updated');
               }}
               className="w-full px-gutter-md py-gutter-sm rounded bg-surface-container-low border border-outline-variant font-label text-label-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
             >
@@ -424,6 +429,63 @@ export function SettingsView({
               <option value="High">High priority</option>
               <option value="Low">Low priority</option>
             </select>
+          </div>
+        </div>
+
+        {/* Manage Categories */}
+        <div className="pt-gutter-md border-t border-outline-variant flex flex-col gap-gutter-sm">
+          <span className="font-label text-label-md text-on-surface-variant">
+            Manage categories
+          </span>
+          <div className="flex flex-wrap items-center gap-gutter-sm">
+            {groups.map((cat) => (
+              <span
+                key={cat}
+                className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-surface-container border border-outline-variant font-label text-label-md text-on-surface"
+              >
+                <span>{cat}</span>
+                {groups.length > 1 && (
+                  <button
+                    type="button"
+                    aria-label={`Remove ${cat} category`}
+                    onClick={() => {
+                      onDeleteGroup(cat);
+                      flashSaved(`Removed "${cat}"`);
+                    }}
+                    className="text-on-surface-variant hover:text-error leading-none"
+                  >
+                    ×
+                  </button>
+                )}
+              </span>
+            ))}
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const clean = newCategoryName.trim();
+                if (!clean) return;
+                onAddGroup(clean);
+                setNewCategoryName('');
+                flashSaved(`Added "${clean}"`);
+              }}
+              className="inline-flex items-center gap-gutter-xs"
+            >
+              <input
+                type="text"
+                value={newCategoryName}
+                onChange={(e) => setNewCategoryName(e.target.value)}
+                placeholder="New category..."
+                aria-label="New category name"
+                className="w-36 px-gutter-sm py-gutter-xs rounded bg-surface-container-low border border-outline-variant font-body text-body-sm text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:ring-2 focus:ring-primary"
+              />
+              <button
+                type="submit"
+                className="px-gutter-sm py-gutter-xs rounded bg-primary text-on-primary font-label text-label-md hover:bg-primary-container transition-colors duration-state-change ease-state-change"
+              >
+                Add
+              </button>
+            </form>
           </div>
         </div>
       </section>

@@ -665,7 +665,7 @@ export function CalendarView({
                   <option value="Low">Low</option>
                 </select>
                 <select
-                  aria-label="Group"
+                  aria-label="Category"
                   value={newGroup}
                   onChange={(e) => setNewGroup(e.target.value)}
                   className="px-gutter-sm py-gutter-xs rounded bg-surface-container-low border border-outline-variant font-label text-label-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary max-w-[130px]"

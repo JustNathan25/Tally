@@ -400,7 +400,7 @@ export function BoardView({
                   : 'border-outline-variant bg-surface-container-lowest text-on-surface-variant hover:text-on-surface'
               }`}
             >
-              All groups
+              All categories
             </button>
 
             {groups.map((g) => {
@@ -458,8 +458,8 @@ export function BoardView({
                       setNewGroupName('');
                     }
                   }}
-                  placeholder="Group name..."
-                  className="w-28 px-gutter-sm py-gutter-xs rounded-full bg-surface-container-lowest border border-primary font-label text-label-md text-on-surface focus:outline-none"
+                  placeholder="Category name..."
+                  className="w-32 px-gutter-sm py-gutter-xs rounded-full bg-surface-container-lowest border border-primary font-label text-label-md text-on-surface focus:outline-none"
                 />
                 <button
                   type="submit"
@@ -477,7 +477,7 @@ export function BoardView({
                 <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
                   add
                 </span>
-                <span>Group</span>
+                <span>Category</span>
               </button>
             )}
           </div>
@@ -549,7 +549,7 @@ export function BoardView({
               <option value="Low">Low priority</option>
             </select>
             <select
-              aria-label="Group"
+              aria-label="Category"
               value={newGroup}
               onChange={(e) => setNewGroup(e.target.value)}
               className="px-gutter-sm py-gutter-xs rounded bg-surface-container-low border border-outline-variant font-label text-label-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"

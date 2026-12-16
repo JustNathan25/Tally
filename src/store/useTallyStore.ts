@@ -22,14 +22,36 @@ function buildInitialData(): TallyData {
   };
 }
 
+const LEGACY_GROUPS = ['Launch', 'Product', 'Life Admin'];
+const LEGACY_GROUP_MAP: Record<string, string> = {
+  Launch: 'Work',
+  Product: 'Work',
+  'Life Admin': 'Personal',
+};
+
 function hydrateData(raw: Partial<TallyData> | null): TallyData {
   const fallback = buildInitialData();
   if (!raw || typeof raw !== 'object') return fallback;
 
-  const groups =
+  let groups =
     Array.isArray(raw.groups) && raw.groups.length > 0
       ? raw.groups.filter((g): g is string => typeof g === 'string' && g.trim().length > 0)
       : fallback.groups;
+
+  let tasks = Array.isArray(raw.tasks) ? raw.tasks : fallback.tasks;
+
+  // Seamlessly migrate untouched legacy placeholder groups to everyday personal categories
+  const isExactLegacy =
+    groups.length === LEGACY_GROUPS.length &&
+    groups.every((g, i) => g === LEGACY_GROUPS[i]);
+
+  if (isExactLegacy) {
+    groups = [...DEFAULT_GROUPS];
+    tasks = tasks.map((t) => ({
+      ...t,
+      group: LEGACY_GROUP_MAP[t.group] ?? t.group,
+    }));
+  }
 
   const settings: TallySettings = {
     ...DEFAULT_SETTINGS,
@@ -40,12 +62,16 @@ function hydrateData(raw: Partial<TallyData> | null): TallyData {
     },
   };
 
+  if (isExactLegacy && LEGACY_GROUP_MAP[settings.defaultGroup]) {
+    settings.defaultGroup = 'Personal';
+  }
+
   if (!groups.includes(settings.defaultGroup)) {
-    settings.defaultGroup = groups[0] ?? 'Launch';
+    settings.defaultGroup = groups[0] ?? 'Personal';
   }
 
   return {
-    tasks: Array.isArray(raw.tasks) ? raw.tasks : fallback.tasks,
+    tasks,
     groups,
     settings,
   };
@@ -254,7 +280,7 @@ export function useTallyStore() {
       tasks: [],
       settings: {
         ...prev.settings,
-        defaultGroup: 'Launch',
+        defaultGroup: 'Personal',
       },
     }));
   }, []);

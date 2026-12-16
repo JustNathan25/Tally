@@ -197,6 +197,8 @@ export function App() {
                 appVersion={appVersion}
                 updateState={updateState}
                 onUpdateSettings={updateSettings}
+                onAddGroup={addGroup}
+                onDeleteGroup={deleteGroup}
                 onCheckForUpdates={() => {
                   if (window.tallyAPI) {
                     void window.tallyAPI.checkForUpdates();
