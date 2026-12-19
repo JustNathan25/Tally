@@ -33,6 +33,7 @@ interface StoredShape {
     themeMode?: string;
     autoUpdate?: boolean;
     minimizeToTray?: boolean;
+    launchAtStartup?: boolean;
     zoomLevel?: number;
   };
 }
@@ -314,18 +315,43 @@ function showReminderPopup(payload: ReminderPopupPayload): void {
   }, 18000);
 }
 
-function ensureTray(): void {
-  if (tray) return;
-  const iconPath = resolveAppIconPath();
-  if (!iconPath) return;
-  const icon = nativeImage.createFromPath(iconPath);
-  if (icon.isEmpty()) return;
+function refreshTrayMenu(): void {
+  if (!tray) return;
+  const saved = loadStoredData();
+  const openAtLogin = app.isPackaged
+    ? app.getLoginItemSettings({ path: process.execPath, args: ['--startup'] }).openAtLogin
+    : Boolean(saved?.settings?.launchAtStartup);
 
-  tray = new Tray(icon);
-  tray.setToolTip('Tally — Personal Task Tracker');
   tray.setContextMenu(
     Menu.buildFromTemplate([
-      { label: 'Open Tally', click: () => focusMainWindow() },
+      {
+        label: mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() ? 'Hide to Hidden Icons' : 'Open Tally',
+        click: () => {
+          if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible()) {
+            mainWindow.hide();
+          } else {
+            focusMainWindow();
+          }
+          refreshTrayMenu();
+        },
+      },
+      { type: 'separator' },
+      {
+        label: 'Open on Windows startup',
+        type: 'checkbox',
+        checked: openAtLogin,
+        click: (menuItem) => {
+          setWindowsStartup(menuItem.checked);
+          const current = loadStoredData();
+          if (current && current.settings) {
+            void saveStoredData({
+              ...current,
+              settings: { ...current.settings, launchAtStartup: menuItem.checked },
+            });
+          }
+          refreshTrayMenu();
+        },
+      },
       { type: 'separator' },
       {
         label: 'Quit Tally',
@@ -336,7 +362,45 @@ function ensureTray(): void {
       },
     ]),
   );
-  tray.on('double-click', () => focusMainWindow());
+}
+
+function setWindowsStartup(enabled: boolean): boolean {
+  try {
+    if (app.isPackaged) {
+      app.setLoginItemSettings({
+        openAtLogin: Boolean(enabled),
+        path: process.execPath,
+        args: ['--startup'],
+      });
+    }
+    return true;
+  } catch (err) {
+    console.error('Failed to update Windows startup setting:', err);
+    return false;
+  }
+}
+
+function ensureTray(): void {
+  if (tray) {
+    refreshTrayMenu();
+    return;
+  }
+  const iconPath = resolveAppIconPath();
+  if (!iconPath) return;
+  const icon = nativeImage.createFromPath(iconPath);
+  if (icon.isEmpty()) return;
+
+  tray = new Tray(icon);
+  tray.setToolTip('Tally — Personal Task Tracker');
+  refreshTrayMenu();
+  tray.on('click', () => {
+    focusMainWindow();
+    refreshTrayMenu();
+  });
+  tray.on('double-click', () => {
+    focusMainWindow();
+    refreshTrayMenu();
+  });
 }
 
 function formatUpdateError(err: unknown): string {
@@ -447,12 +511,14 @@ function createWindow(): void {
       mainWindow?.webContents.setZoomFactor(savedZoom);
     }
 
+    // Always show Tally in Windows Hidden Icons (system tray) while running
+    ensureTray();
+
     const launchedAtStartup = process.argv.includes('--startup');
-    if (launchedAtStartup && saved?.settings?.minimizeToTray === true) {
-      ensureTray();
-    } else {
+    if (!launchedAtStartup || saved?.settings?.minimizeToTray !== true) {
       mainWindow?.show();
     }
+    refreshTrayMenu();
 
     if (app.isPackaged && saved?.settings?.autoUpdate === true) {
       setTimeout(() => {
@@ -462,6 +528,9 @@ function createWindow(): void {
       }, 2500);
     }
   });
+
+  mainWindow.on('show', () => refreshTrayMenu());
+  mainWindow.on('hide', () => refreshTrayMenu());
 
   mainWindow.on('close', (event) => {
     const latest = loadStoredData();
@@ -525,18 +594,9 @@ app.whenReady().then(() => {
   });
 
   ipcMain.handle('tally:set-launch-at-startup', (_event, enabled: boolean): boolean => {
-    try {
-      if (app.isPackaged) {
-        app.setLoginItemSettings({
-          openAtLogin: Boolean(enabled),
-          args: ['--startup'],
-        });
-      }
-      return true;
-    } catch (err) {
-      console.error('Failed to update Windows startup setting:', err);
-      return false;
-    }
+    const ok = setWindowsStartup(Boolean(enabled));
+    refreshTrayMenu();
+    return ok;
   });
 
   ipcMain.handle('tally:set-zoom-factor', (_event, factor: number): number => {

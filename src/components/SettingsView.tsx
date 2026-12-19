@@ -606,11 +606,11 @@ export function SettingsView({
           <label className="py-gutter-md flex items-center justify-between gap-gutter-md cursor-pointer">
             <div className="flex flex-col gap-gutter-xs">
               <span className="font-label text-label-lg text-on-surface">
-                Keep Tally in system tray when closed
+                Keep Tally in Hidden Icons (system tray) when closed
               </span>
               <span className="font-body text-body-sm text-on-surface-variant">
-                Hide to the Windows taskbar tray on close so scheduled reminders keep firing in the
-                background
+                Hide to Windows Hidden Icons on close so scheduled reminders keep firing in the
+                background (single-click the bird icon to reopen)
               </span>
             </div>
             <input
@@ -619,7 +619,7 @@ export function SettingsView({
               onChange={(e) => {
                 onUpdateSettings({ minimizeToTray: e.target.checked });
                 flashSaved(
-                  e.target.checked ? 'System tray mode enabled' : 'System tray mode disabled',
+                  e.target.checked ? 'Hidden Icons tray mode enabled' : 'Hidden Icons tray mode disabled',
                 );
               }}
               className="w-4 h-4 rounded border-outline text-primary focus:ring-primary bg-surface-container-low"
@@ -629,11 +629,11 @@ export function SettingsView({
           <label className="py-gutter-md flex items-center justify-between gap-gutter-md cursor-pointer">
             <div className="flex flex-col gap-gutter-xs">
               <span className="font-label text-label-lg text-on-surface">
-                Launch Tally on Windows startup
+                Open Tally on Windows startup
               </span>
               <span className="font-body text-body-sm text-on-surface-variant">
-                Start Tally automatically when you sign in (starts quietly in the tray if system
-                tray mode is enabled)
+                Start Tally automatically when you sign in (starts quietly in Hidden Icons if tray
+                mode is enabled)
               </span>
             </div>
             <input
