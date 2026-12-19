@@ -1,3 +1,43 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 import { useState } from 'react';
 import type { ActiveView, TallySettings, TaskPriority } from '../types';
 
@@ -18,9 +58,9 @@ export function LeftHoverSidebar({
 
   return (
     <>
-      {/* Left-Edge Hover Trigger & Revealable Sidebar */}
+      {/* Left-Edge Hover Trigger & Revealable Sidebar (desktop widths) */}
       <div
-        className={`group/edge fixed top-[61px] left-0 bottom-0 z-20 transition-all ${
+        className={`hidden sm:block group/edge fixed top-[61px] left-0 bottom-0 z-20 transition-all ${
           drawerOpen ? 'w-[72px]' : 'w-3 hover:w-[72px]'
         }`}
       >

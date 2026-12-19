@@ -436,7 +436,7 @@ export function SongbirdFigurine({ reactTrigger = 0 }: SongbirdFigurineProps) {
       role="button"
       tabIndex={0}
       aria-label="Interactive 3D forest songbird figurine. Move your cursor to make it look, and click to see it react."
-      className="w-80 h-80 relative cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded"
+      className="w-56 h-56 sm:w-72 sm:h-72 lg:w-80 lg:h-80 relative cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded"
     >
       {!webglReady && (
         <svg

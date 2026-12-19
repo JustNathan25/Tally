@@ -411,7 +411,7 @@ export function App() {
           onSwitchView={setActiveView}
         />
 
-        <main className="flex-1 min-w-0 px-page-margin py-gutter-xl">
+        <main className="flex-1 min-w-0 px-gutter-lg sm:px-page-margin py-gutter-lg sm:py-gutter-xl">
           <div className="max-w-[1440px] mx-auto">
             {activeView === 'calendar' && (
               <CalendarView

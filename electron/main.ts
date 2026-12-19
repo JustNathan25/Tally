@@ -483,11 +483,15 @@ function createWindow(): void {
   const iconPath = resolveAppIconPath();
   const appIcon = iconPath ? nativeImage.createFromPath(iconPath) : undefined;
 
+  const { workArea } = screen.getPrimaryDisplay();
+  const initialWidth = Math.min(1360, Math.max(520, workArea.width - 40));
+  const initialHeight = Math.min(880, Math.max(540, workArea.height - 40));
+
   mainWindow = new BrowserWindow({
-    width: 1360,
-    height: 880,
-    minWidth: 960,
-    minHeight: 660,
+    width: initialWidth,
+    height: initialHeight,
+    minWidth: 520,
+    minHeight: 540,
     title: 'Tally — Personal Task Tracker',
     icon: appIcon && !appIcon.isEmpty() ? appIcon : iconPath,
     backgroundColor: isDark ? '#111412' : '#F8FAF6',

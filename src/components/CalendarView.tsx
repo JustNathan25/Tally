@@ -234,13 +234,13 @@ export function CalendarView({
 
   return (
     <section role="tabpanel" aria-label="Calendar view">
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-gutter-xl items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] xl:grid-cols-[1fr_360px] gap-gutter-lg sm:gap-gutter-xl items-start">
         {/* Left: Month Calendar Grid + Upcoming Strip */}
-        <div className="flex flex-col gap-gutter-lg min-w-0">
+        <div className="flex flex-col gap-gutter-md sm:gap-gutter-lg min-w-0">
           {/* Calendar Controls & Status Legend */}
-          <div className="flex flex-wrap items-center justify-between gap-gutter-md">
-            <div className="flex items-center gap-gutter-md">
-              <h1 className="font-headline text-headline-lg text-on-surface tabular-nums w-[216px] shrink-0 whitespace-nowrap">
+          <div className="flex flex-wrap items-center justify-between gap-gutter-sm sm:gap-gutter-md">
+            <div className="flex items-center gap-gutter-sm sm:gap-gutter-md">
+              <h1 className="font-headline text-headline-md sm:text-headline-lg text-on-surface tabular-nums w-[168px] sm:w-[216px] shrink-0 whitespace-nowrap">
                 {MONTH_NAMES[viewMonth]} {viewYear}
               </h1>
               <div className="flex items-center gap-gutter-xs shrink-0">
@@ -351,7 +351,7 @@ export function CalendarView({
                         onSelectDate(cell.key);
                       }
                     }}
-                    className={`min-h-[116px] p-gutter-sm flex flex-col items-stretch justify-start gap-gutter-xs text-left cursor-pointer transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary ${cellBg}`}
+                    className={`min-h-[72px] sm:min-h-[96px] xl:min-h-[116px] p-1 sm:p-gutter-sm flex flex-col items-stretch justify-start gap-gutter-xs text-left cursor-pointer transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary ${cellBg}`}
                   >
                     <div className="flex items-center justify-between w-full">
                       <span
@@ -365,13 +365,37 @@ export function CalendarView({
                         {cell.day}
                       </span>
                       {dayTasks.length > 0 && (
-                        <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums">
+                        <span className="font-mono text-label-sm sm:text-mono-sm text-on-surface-variant tabular-nums">
                           {dayTasks.length}
                         </span>
                       )}
                     </div>
 
-                    <div className="flex flex-col gap-gutter-xs w-full mt-gutter-xs">
+                    {/* Compact status dots on narrow mini-tab (<640px) */}
+                    {dayTasks.length > 0 && (
+                      <div className="flex sm:hidden flex-wrap items-center gap-1 mt-auto pt-1 px-0.5">
+                        {dayTasks.slice(0, 4).map((t) => {
+                          const overdue = isTaskOverdue(t, todayKey, currentHHMM);
+                          return (
+                            <span
+                              key={t.id}
+                              className={`w-2 h-2 rounded-full ${
+                                overdue ? 'bg-secondary' : STATUS_DOT_CLASSES[t.status]
+                              }`}
+                              aria-hidden="true"
+                            />
+                          );
+                        })}
+                        {dayTasks.length > 4 && (
+                          <span className="font-mono text-[10px] text-on-surface-variant leading-none">
+                            +{dayTasks.length - 4}
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Full task title pills on sm+ screens */}
+                    <div className="hidden sm:flex flex-col gap-gutter-xs w-full mt-gutter-xs">
                       {shown.map((t) => {
                         const overdue = isTaskOverdue(t, todayKey, currentHHMM);
                         return (

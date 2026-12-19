@@ -289,9 +289,9 @@ export function BoardView({
     <section role="tabpanel" aria-label="Monthly Note Board">
       <div className="flex flex-col gap-gutter-xl">
         {/* Top Row: Fixed-Width Month Navigation + Scope & Sort Controls */}
-        <div className="flex flex-wrap items-center justify-between gap-gutter-lg">
-          <div className="flex flex-wrap items-center gap-gutter-md">
-            <h1 className="font-headline text-headline-lg text-on-surface tabular-nums w-[216px] shrink-0 whitespace-nowrap">
+        <div className="flex flex-wrap items-center justify-between gap-gutter-md sm:gap-gutter-lg">
+          <div className="flex flex-wrap items-center gap-gutter-sm sm:gap-gutter-md">
+            <h1 className="font-headline text-headline-md sm:text-headline-lg text-on-surface tabular-nums w-[168px] sm:w-[216px] shrink-0 whitespace-nowrap">
               {scope === 'month' ? `${MONTH_NAMES[viewMonth]} ${viewYear}` : 'All Notes & Tasks'}
             </h1>
 

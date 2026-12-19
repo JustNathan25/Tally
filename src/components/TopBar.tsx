@@ -30,21 +30,21 @@ export function TopBar({
   const zoomPercent = Math.round(zoomLevel * 100);
 
   return (
-    <header className="sticky top-0 z-30 bg-surface-container-lowest border-b border-outline-variant px-page-margin py-gutter-md">
-      <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-gutter-lg">
+    <header className="sticky top-0 z-30 bg-surface-container-lowest border-b border-outline-variant px-gutter-lg sm:px-page-margin py-gutter-sm sm:py-gutter-md">
+      <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-gutter-sm sm:gap-gutter-lg">
         {/* Brand & Workspace Identity */}
         <button
           type="button"
           onClick={() => onSwitchView('calendar')}
-          className="flex items-center gap-gutter-md text-left group focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded"
+          className="flex items-center gap-gutter-sm sm:gap-gutter-md text-left group focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded shrink-0"
         >
           <TallyLogo className="w-8 h-8" />
           <div className="flex items-baseline gap-gutter-sm">
             <span className="font-title text-title-md text-on-surface">Tally</span>
-            <span className="text-outline-variant" aria-hidden="true">
+            <span className="hidden md:inline text-outline-variant" aria-hidden="true">
               /
             </span>
-            <span className="font-body text-body-sm text-on-surface-variant">
+            <span className="hidden md:inline font-body text-body-sm text-on-surface-variant">
               {isSettings ? 'Settings' : 'Personal Tasks'}
             </span>
           </div>
@@ -120,9 +120,9 @@ export function TopBar({
                   </span>
                 </button>
               )}
-              <div className="relative hidden sm:block">
+              <div className="relative">
                 <span
-                  className="material-symbols-outlined text-[18px] text-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                  className="material-symbols-outlined text-[18px] text-on-surface-variant absolute left-2.5 sm:left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                   aria-hidden="true"
                 >
                   search
@@ -138,9 +138,9 @@ export function TopBar({
                       e.currentTarget.blur();
                     }
                   }}
-                  placeholder="Filter tasks... (Ctrl+K)"
+                  placeholder="Filter..."
                   aria-label="Filter tasks"
-                  className="w-48 lg:w-56 pl-9 pr-3 py-gutter-xs rounded bg-surface-container-low border border-outline-variant font-body text-body-sm text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent focus:bg-surface-container-lowest transition-colors duration-state-change ease-state-change"
+                  className="w-28 sm:w-44 lg:w-56 pl-8 sm:pl-9 pr-2.5 sm:pr-3 py-gutter-xs rounded bg-surface-container-low border border-outline-variant font-body text-body-sm text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent focus:bg-surface-container-lowest transition-colors duration-state-change ease-state-change"
                 />
               </div>
 
@@ -151,7 +151,7 @@ export function TopBar({
                 title={
                   hasUpdate ? `Update available (v${updateState.version ?? ''})` : 'Settings & Theme'
                 }
-                className="relative inline-flex items-center justify-center w-9 h-9 rounded border bg-surface-container-lowest text-on-surface-variant border-outline-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="relative inline-flex items-center justify-center w-9 h-9 rounded border bg-surface-container-lowest text-on-surface-variant border-outline-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary shrink-0"
               >
                 <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                   tune
@@ -167,12 +167,14 @@ export function TopBar({
               <button
                 type="button"
                 onClick={onQuickAdd}
-                className="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-primary text-on-primary font-label hover:bg-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface-container-lowest transition-colors duration-state-change ease-state-change"
+                aria-label="Add task"
+                title="Add task (N)"
+                className="inline-flex items-center justify-center gap-gutter-sm px-gutter-sm sm:px-gutter-lg py-gutter-sm rounded bg-primary text-on-primary font-label hover:bg-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface-container-lowest transition-colors duration-state-change ease-state-change shrink-0"
               >
                 <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                   add
                 </span>
-                <span className="text-label-lg">Add task</span>
+                <span className="hidden sm:inline text-label-lg">Add task</span>
               </button>
             </div>
           </>
