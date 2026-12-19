@@ -1,44 +1,4 @@
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ActiveView, TallySettings, TaskPriority } from '../types';
 
 interface LeftHoverSidebarProps {
@@ -55,6 +15,21 @@ export function LeftHoverSidebar({
   onSwitchView,
 }: LeftHoverSidebarProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
+
+  // Close the slide-over drawer automatically when shrinking into mini-window (< 640px)
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const mq = window.matchMedia('(min-width: 640px)');
+    const handleChange = (e: MediaQueryListEvent) => {
+      if (!e.matches) setDrawerOpen(false);
+    };
+    if (!mq.matches) {
+      setDrawerOpen(false);
+      return;
+    }
+    mq.addEventListener('change', handleChange);
+    return () => mq.removeEventListener('change', handleChange);
+  }, [drawerOpen]);
 
   return (
     <>
@@ -129,13 +104,13 @@ export function LeftHoverSidebar({
       {drawerOpen && (
         <>
           <div
-            className="fixed inset-0 top-[61px] bg-black/15 z-20"
+            className="hidden sm:block fixed inset-0 top-[61px] bg-black/15 z-20"
             onClick={() => setDrawerOpen(false)}
             aria-hidden="true"
           />
           <aside
             aria-label="Quick Settings and Theme Preferences"
-            className="fixed top-[61px] left-[72px] bottom-0 w-80 bg-surface-container-lowest border-r border-outline-variant shadow-lg z-30 p-gutter-xl flex flex-col gap-gutter-xl overflow-y-auto"
+            className="hidden sm:flex fixed top-[61px] left-[72px] bottom-0 w-80 bg-surface-container-lowest border-r border-outline-variant shadow-lg z-30 p-gutter-xl flex-col gap-gutter-xl overflow-y-auto"
           >
             <div className="flex items-center justify-between gap-gutter-md pb-gutter-md border-b border-outline-variant">
               <div className="flex flex-col gap-gutter-xs">

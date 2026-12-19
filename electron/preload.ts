@@ -29,6 +29,15 @@ contextBridge.exposeInMainWorld('tallyAPI', {
   },
   setLaunchAtStartup: (enabled: boolean) =>
     ipcRenderer.invoke('tally:set-launch-at-startup', enabled),
+  onStartupChanged: (callback: (enabled: boolean) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, enabled: boolean) => {
+      callback(enabled);
+    };
+    ipcRenderer.on('tally:startup-changed', listener);
+    return () => {
+      ipcRenderer.removeListener('tally:startup-changed', listener);
+    };
+  },
   setZoomFactor: (factor: number) => ipcRenderer.invoke('tally:set-zoom-factor', factor),
   platform: process.platform,
 });

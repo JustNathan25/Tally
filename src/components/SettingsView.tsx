@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   PALETTE_PRESETS,
   type TallySettings,
@@ -49,6 +49,13 @@ export function SettingsView({
 }: SettingsViewProps) {
   const [savedMessage, setSavedMessage] = useState('Preferences saved');
   const [newCategoryName, setNewCategoryName] = useState('');
+  const [confirmingReset, setConfirmingReset] = useState(false);
+
+  useEffect(() => {
+    if (!confirmingReset) return;
+    const timer = window.setTimeout(() => setConfirmingReset(false), 5000);
+    return () => window.clearTimeout(timer);
+  }, [confirmingReset]);
 
   const flashSaved = (label: string) => {
     setSavedMessage(label);
@@ -796,16 +803,36 @@ export function SettingsView({
           >
             Clear completed
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              onResetWorkspace();
-              flashSaved('Workspace reset');
-            }}
-            className="px-gutter-md py-gutter-sm rounded bg-error-container text-on-error-container font-label text-label-md hover:opacity-90 transition-opacity duration-state-change ease-state-change"
-          >
-            Reset workspace
-          </button>
+          {confirmingReset ? (
+            <div className="inline-flex items-center gap-gutter-xs">
+              <button
+                type="button"
+                onClick={() => {
+                  onResetWorkspace();
+                  setConfirmingReset(false);
+                  flashSaved('Workspace reset');
+                }}
+                className="px-gutter-md py-gutter-sm rounded bg-error text-on-error font-label text-label-md hover:opacity-90 transition-opacity duration-state-change ease-state-change"
+              >
+                Confirm reset?
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmingReset(false)}
+                className="px-gutter-sm py-gutter-sm rounded bg-surface-container-lowest border border-outline-variant font-label text-label-md text-on-surface-variant hover:text-on-surface transition-colors duration-state-change ease-state-change"
+              >
+                Cancel
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmingReset(true)}
+              className="px-gutter-md py-gutter-sm rounded bg-error-container text-on-error-container font-label text-label-md hover:opacity-90 transition-opacity duration-state-change ease-state-change"
+            >
+              Reset workspace
+            </button>
+          )}
         </div>
       </section>
     </div>

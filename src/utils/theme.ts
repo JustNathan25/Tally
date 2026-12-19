@@ -59,7 +59,7 @@ export function applyThemeToDocument(themeMode: ThemeMode, customColors: CustomC
       // Lift dark primary slightly for crisp contrast on #111412
       root.style.setProperty('--c-primary', mixWithWhite(customColors.primary, 0.45));
       root.style.setProperty('--c-on-primary', '17 20 18');
-      root.style.setProperty('--c-primary-container', pRgb);
+      root.style.setProperty('--c-primary-container', mixWithWhite(customColors.primary, 0.58));
     } else {
       root.style.setProperty('--c-primary', pRgb);
       root.style.setProperty(

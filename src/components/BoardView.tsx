@@ -229,7 +229,7 @@ export function BoardView({
     }
 
     const targetDate = newDate || todayKey;
-    const targetGroup = newGroup || groups[0] || 'Launch';
+    const targetGroup = newGroup || groups[0] || 'Personal';
 
     onAddTask({
       title: finalTitle,

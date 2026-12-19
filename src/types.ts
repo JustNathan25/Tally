@@ -88,6 +88,7 @@ export interface TallyElectronAPI {
   showReminderPopup: (payload: ReminderPopupPayload) => Promise<void>;
   onReminderAction: (callback: (payload: ReminderActionPayload) => void) => () => void;
   setLaunchAtStartup: (enabled: boolean) => Promise<boolean>;
+  onStartupChanged: (callback: (enabled: boolean) => void) => () => void;
   setZoomFactor: (factor: number) => Promise<number>;
   platform: string;
 }

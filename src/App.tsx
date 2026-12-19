@@ -62,10 +62,13 @@ export function App() {
   const [showZoomHud, setShowZoomHud] = useState(false);
   const zoomHudTimerRef = useRef<number | null>(null);
   const zoomLevel = typeof settings.zoomLevel === 'number' ? settings.zoomLevel : 1;
+  const zoomLevelRef = useRef(zoomLevel);
+  zoomLevelRef.current = zoomLevel;
 
   const setZoom = useCallback(
     (next: number) => {
       const clamped = Math.round(Math.max(0.7, Math.min(1.5, next)) * 10) / 10;
+      zoomLevelRef.current = clamped;
       updateSettings({ zoomLevel: clamped });
       setShowZoomHud(true);
       if (zoomHudTimerRef.current !== null) {
@@ -93,11 +96,11 @@ export function App() {
       e.preventDefault();
       if (e.deltaY === 0) return;
       const step = e.deltaY < 0 ? 0.1 : -0.1;
-      setZoom(zoomLevel + step);
+      setZoom(zoomLevelRef.current + step);
     };
     window.addEventListener('wheel', handleWheelZoom, { passive: false });
     return () => window.removeEventListener('wheel', handleWheelZoom);
-  }, [zoomLevel, setZoom]);
+  }, [setZoom]);
 
   useEffect(() => {
     return () => {
@@ -126,13 +129,18 @@ export function App() {
   const firstBoardAddInputRef = useRef<HTMLInputElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const notifiedKeysRef = useRef<Set<string>>(new Set());
+  const tasksRef = useRef(tasks);
+  tasksRef.current = tasks;
 
-  // Subscribe to Electron auto-updater & reminder popup action events
+  // Subscribe to Electron auto-updater, startup toggle & reminder popup action events
   useEffect(() => {
     if (!window.tallyAPI) return;
     void window.tallyAPI.getAppVersion().then((v) => setAppVersion(v));
     const unsubUpdate = window.tallyAPI.onUpdateStatus((state) => {
       setUpdateState(state);
+    });
+    const unsubStartup = window.tallyAPI.onStartupChanged((enabled) => {
+      updateSettings({ launchAtStartup: enabled });
     });
     const unsubReminder = window.tallyAPI.onReminderAction((payload) => {
       if (payload.action === 'done' && payload.taskId) {
@@ -154,9 +162,10 @@ export function App() {
     });
     return () => {
       unsubUpdate();
+      unsubStartup();
       unsubReminder();
     };
-  }, [updateTask]);
+  }, [updateTask, updateSettings]);
 
   // Background reminder & missed same-day catch-up loop (every 15 seconds)
   useEffect(() => {
@@ -174,7 +183,7 @@ export function App() {
       }
 
       // Catch up on missed same-day reminders (<= currentHHMM) as well as exact-minute reminders
-      const dueTasks = tasks
+      const dueTasks = tasksRef.current
         .filter(
           (task) =>
             task.status !== 'Done' &&
@@ -198,14 +207,13 @@ export function App() {
           meta: `${task.group} · ${isMissed ? 'Missed' : task.priority} · ${formatTime12h(reminderTime)}`,
           date: task.date,
         });
-        break;
       }
     };
 
     checkDueReminders();
     const timer = window.setInterval(checkDueReminders, 15000);
     return () => window.clearInterval(timer);
-  }, [isLoaded, settings.remindersEnabled, tasks]);
+  }, [isLoaded, settings.remindersEnabled]);
 
   // Auto-dismiss Undo Delete toast after 4 seconds & wire Ctrl+Z shortcut
   useEffect(() => {
@@ -236,20 +244,10 @@ export function App() {
     };
   }, [lastDeleted, undoDelete, dismissUndo]);
 
-  // Global desktop keyboard shortcuts (Ctrl+K, N, 1/2/3, T)
+  // Global desktop keyboard shortcuts (Ctrl+0/+/-, Ctrl+K, N, 1/2/3, T)
   useEffect(() => {
-    if (activeView === 'welcome') return;
-
     const handleGlobalShortcuts = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      const isTyping =
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.isContentEditable);
-
-      // Ctrl+0 / Ctrl++ / Ctrl+-: zoom reset / in / out
+      // Ctrl+0 / Ctrl++ / Ctrl+-: zoom reset / in / out (works on all views including Welcome)
       if ((e.ctrlKey || e.metaKey) && !e.altKey) {
         if (e.key === '0') {
           e.preventDefault();
@@ -258,15 +256,25 @@ export function App() {
         }
         if (e.key === '=' || e.key === '+') {
           e.preventDefault();
-          setZoom(zoomLevel + 0.1);
+          setZoom(zoomLevelRef.current + 0.1);
           return;
         }
         if (e.key === '-') {
           e.preventDefault();
-          setZoom(zoomLevel - 0.1);
+          setZoom(zoomLevelRef.current - 0.1);
           return;
         }
       }
+
+      if (activeView === 'welcome') return;
+
+      const target = e.target as HTMLElement | null;
+      const isTyping =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
 
       // Ctrl+K / Cmd+K: focus global search
       if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') {
@@ -319,7 +327,7 @@ export function App() {
 
     window.addEventListener('keydown', handleGlobalShortcuts);
     return () => window.removeEventListener('keydown', handleGlobalShortcuts);
-  }, [activeView, zoomLevel, setZoom]);
+  }, [activeView, setZoom]);
 
   // Route to Calendar automatically on subsequent launches once loaded
   useEffect(() => {

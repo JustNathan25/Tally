@@ -49,6 +49,8 @@ function getDataFilePath(): string {
 let cachedData: StoredShape | null = null;
 let dataLoadedFromDisk = false;
 let writeQueue: Promise<boolean> = Promise.resolve(true);
+let pendingWrites = 0;
+let hasFlushedBeforeQuit = false;
 
 function loadStoredData(): StoredShape | null {
   if (dataLoadedFromDisk) return cachedData;
@@ -74,6 +76,7 @@ function saveStoredData(data: unknown): Promise<boolean> {
   dataLoadedFromDisk = true;
 
   const serialized = JSON.stringify(data, null, 2);
+  pendingWrites += 1;
   writeQueue = writeQueue
     .catch(() => false)
     .then(async () => {
@@ -86,6 +89,8 @@ function saveStoredData(data: unknown): Promise<boolean> {
       } catch (err) {
         console.error('Failed to save Tally data:', err);
         return false;
+      } finally {
+        pendingWrites = Math.max(0, pendingWrites - 1);
       }
     });
 
@@ -112,6 +117,8 @@ function resolveAppIconPath(): string | undefined {
 let mainWindow: BrowserWindow | null = null;
 let reminderWindow: BrowserWindow | null = null;
 let reminderAutoCloseTimer: NodeJS.Timeout | null = null;
+let reminderQueueTimer: NodeJS.Timeout | null = null;
+const reminderQueue: ReminderPopupPayload[] = [];
 let tray: Tray | null = null;
 let isQuitting = false;
 let currentUpdateState: UpdateStatePayload = { status: 'idle' };
@@ -133,7 +140,7 @@ function focusMainWindow(): void {
   mainWindow.focus();
 }
 
-function closeReminderPopup(): void {
+function closeReminderPopup(advanceQueue = true): void {
   if (reminderAutoCloseTimer) {
     clearTimeout(reminderAutoCloseTimer);
     reminderAutoCloseTimer = null;
@@ -142,6 +149,16 @@ function closeReminderPopup(): void {
     reminderWindow.close();
   }
   reminderWindow = null;
+
+  if (advanceQueue && !isQuitting && reminderQueue.length > 0) {
+    if (reminderQueueTimer) clearTimeout(reminderQueueTimer);
+    reminderQueueTimer = setTimeout(() => {
+      reminderQueueTimer = null;
+      if (isQuitting || (reminderWindow && !reminderWindow.isDestroyed())) return;
+      const next = reminderQueue.shift();
+      if (next) openReminderWindow(next);
+    }, 250);
+  }
 }
 
 function buildReminderHtml(payload: ReminderPopupPayload, isDark: boolean): string {
@@ -240,8 +257,20 @@ function buildReminderHtml(payload: ReminderPopupPayload, isDark: boolean): stri
 }
 
 function showReminderPopup(payload: ReminderPopupPayload): void {
-  closeReminderPopup();
+  // If a task reminder is already visible, queue subsequent task reminders instead of cutting it off
+  if (payload.taskId && reminderWindow && !reminderWindow.isDestroyed()) {
+    const alreadyQueued = reminderQueue.some((item) => item.taskId === payload.taskId);
+    if (!alreadyQueued) {
+      reminderQueue.push(payload);
+    }
+    return;
+  }
 
+  closeReminderPopup(false);
+  openReminderWindow(payload);
+}
+
+function openReminderWindow(payload: ReminderPopupPayload): void {
   const saved = loadStoredData();
   const isDark = saved?.settings?.themeMode === 'dark';
 
@@ -343,11 +372,14 @@ function refreshTrayMenu(): void {
         click: (menuItem) => {
           setWindowsStartup(menuItem.checked);
           const current = loadStoredData();
-          if (current && current.settings) {
+          if (current) {
             void saveStoredData({
               ...current,
-              settings: { ...current.settings, launchAtStartup: menuItem.checked },
+              settings: { ...(current.settings ?? {}), launchAtStartup: menuItem.checked },
             });
+          }
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.webContents.send('tally:startup-changed', menuItem.checked);
           }
           refreshTrayMenu();
         },
@@ -577,7 +609,30 @@ if (!gotTheLock) {
 
 app.on('before-quit', () => {
   isQuitting = true;
-  closeReminderPopup();
+  reminderQueue.length = 0;
+  if (reminderQueueTimer) {
+    clearTimeout(reminderQueueTimer);
+    reminderQueueTimer = null;
+  }
+  closeReminderPopup(false);
+});
+
+app.on('will-quit', (event) => {
+  if (pendingWrites > 0 && !hasFlushedBeforeQuit) {
+    event.preventDefault();
+    hasFlushedBeforeQuit = true;
+    void writeQueue
+      .catch(() => false)
+      .finally(() => {
+        if (tray) {
+          tray.destroy();
+          tray = null;
+        }
+        app.quit();
+      });
+    return;
+  }
+
   if (tray) {
     tray.destroy();
     tray = null;
@@ -588,7 +643,24 @@ app.whenReady().then(() => {
   if (!gotTheLock) return;
   setupAutoUpdater();
 
-  ipcMain.handle('tally:load-data', () => loadStoredData());
+  ipcMain.handle('tally:load-data', () => {
+    const stored = loadStoredData();
+    if (!app.isPackaged) return stored;
+    const openAtLogin = app.getLoginItemSettings({
+      path: process.execPath,
+      args: ['--startup'],
+    }).openAtLogin;
+    if (!stored) {
+      return openAtLogin ? { settings: { launchAtStartup: true } } : null;
+    }
+    return {
+      ...stored,
+      settings: {
+        ...(stored.settings ?? {}),
+        launchAtStartup: openAtLogin,
+      },
+    };
+  });
   ipcMain.handle('tally:save-data', (_event, data: unknown) => saveStoredData(data));
   ipcMain.handle('tally:get-data-path', () => getDataFilePath());
   ipcMain.handle('tally:get-app-version', () => app.getVersion());

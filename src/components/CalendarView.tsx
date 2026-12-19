@@ -339,13 +339,18 @@ export function CalendarView({
                       e.preventDefault();
                       setDragOverDate(cell.key);
                     }}
-                    onDragLeave={() => {
-                      if (dragOverDate === cell.key) setDragOverDate(null);
+                    onDragLeave={(e) => {
+                      if (
+                        !e.currentTarget.contains(e.relatedTarget as Node | null) &&
+                        dragOverDate === cell.key
+                      ) {
+                        setDragOverDate(null);
+                      }
                     }}
                     onDrop={(e) => {
                       e.preventDefault();
                       setDragOverDate(null);
-                      const taskId = e.dataTransfer.getData('text/plain');
+                      const taskId = e.dataTransfer.getData('application/x-tally-task-id');
                       if (taskId) {
                         onUpdateTask(taskId, { date: cell.key });
                         onSelectDate(cell.key);
@@ -404,6 +409,7 @@ export function CalendarView({
                             draggable
                             onDragStart={(e) => {
                               e.stopPropagation();
+                              e.dataTransfer.setData('application/x-tally-task-id', t.id);
                               e.dataTransfer.setData('text/plain', t.id);
                               e.dataTransfer.effectAllowed = 'move';
                             }}
@@ -579,6 +585,7 @@ export function CalendarView({
                     key={t.id}
                     draggable={!isEditing}
                     onDragStart={(e) => {
+                      e.dataTransfer.setData('application/x-tally-task-id', t.id);
                       e.dataTransfer.setData('text/plain', t.id);
                       e.dataTransfer.effectAllowed = 'move';
                     }}
