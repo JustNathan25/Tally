@@ -28,7 +28,7 @@ export function WelcomeScreen({
 
   return (
     <div
-      className={`min-h-screen flex flex-col justify-between bg-background px-page-margin py-gutter-xl transition-opacity duration-300 ease-out font-display ${
+      className={`min-h-screen flex flex-col justify-between bg-background px-gutter-lg sm:px-page-margin py-gutter-lg sm:py-gutter-xl transition-opacity duration-300 ease-out font-display ${
         exiting ? 'opacity-0' : 'opacity-100'
       }`}
     >
@@ -54,8 +54,8 @@ export function WelcomeScreen({
       </header>
 
       {/* Asymmetrical Two-Column Welcome Stage */}
-      <main className="flex-1 flex items-center py-section">
-        <div className="w-full max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-[1.15fr_0.85fr] items-center gap-section">
+      <main className="flex-1 flex items-center py-gutter-lg sm:py-section">
+        <div className="w-full max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-[1.15fr_0.85fr] items-center gap-gutter-xl sm:gap-section">
           {/* Left Column */}
           <div className="flex flex-col items-start text-left gap-gutter-xl">
             <div className="flex flex-col items-start gap-gutter-lg">

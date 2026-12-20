@@ -421,6 +421,38 @@ export function App() {
 
         <main className="flex-1 min-w-0 px-gutter-lg sm:px-page-margin py-gutter-lg sm:py-gutter-xl">
           <div className="max-w-[1440px] mx-auto">
+            {searchQuery.trim().length > 0 && activeView !== 'settings' && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="mb-gutter-md flex flex-wrap items-center justify-between gap-gutter-sm px-gutter-md py-gutter-xs rounded bg-surface-container border border-outline-variant"
+              >
+                <div className="flex items-center gap-gutter-xs min-w-0">
+                  <span
+                    className="material-symbols-outlined text-[16px] text-primary shrink-0"
+                    aria-hidden="true"
+                  >
+                    filter_alt
+                  </span>
+                  <span className="font-body text-body-sm text-on-surface truncate">
+                    Showing{' '}
+                    <strong className="font-label tabular-nums">{searchedTasks.length}</strong>{' '}
+                    {searchedTasks.length === 1 ? 'match' : 'matches'} for “{searchQuery.trim()}”
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="inline-flex items-center gap-1 px-gutter-sm py-0.5 rounded-sm bg-surface-container-lowest border border-outline-variant hover:border-primary font-label text-label-sm text-on-surface transition-colors duration-state-change ease-state-change shrink-0"
+                >
+                  <span>Clear filter</span>
+                  <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
+                    close
+                  </span>
+                </button>
+              </div>
+            )}
+
             {activeView === 'calendar' && (
               <CalendarView
                 tasks={searchedTasks}

@@ -297,8 +297,10 @@ export function CalendarView({
             {/* Weekday Header */}
             <div className="grid grid-cols-7 bg-surface-container-low border-b border-outline-variant">
               {weekLabels.map((day) => (
-                <div key={day} className="px-gutter-md py-gutter-sm text-left">
-                  <span className="font-label text-label-md text-on-surface-variant">{day}</span>
+                <div key={day} className="px-1.5 sm:px-gutter-md py-gutter-sm text-left">
+                  <span className="font-label text-label-sm sm:text-label-md text-on-surface-variant">
+                    {day}
+                  </span>
                 </div>
               ))}
             </div>
@@ -530,34 +532,52 @@ export function CalendarView({
         {/* Right: Elevated Day Task Inspector Panel */}
         <aside
           aria-label="Selected day tasks"
-          className="lg:sticky lg:top-20 rounded-md bg-surface-container-lowest border border-outline-variant p-gutter-xl shadow-sm flex flex-col gap-gutter-lg"
+          className="lg:sticky lg:top-20 rounded-md bg-surface-container-lowest border border-outline-variant p-gutter-lg sm:p-gutter-xl shadow-sm flex flex-col gap-gutter-lg"
         >
           {/* Day Header */}
-          <header className="flex items-start justify-between gap-gutter-md pb-gutter-md border-b border-outline-variant">
-            <div className="flex flex-col gap-gutter-xs">
-              <div className="flex items-center gap-gutter-sm">
-                <h2 className="font-headline text-headline-md text-on-surface tabular-nums">
-                  {formatHumanDate(selectedDateKey)}
-                </h2>
-                {selectedDateKey === todayKey && (
-                  <span className="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-surface-variant text-primary font-label text-label-md">
-                    Today
-                  </span>
-                )}
+          <header className="flex flex-col gap-gutter-sm pb-gutter-md border-b border-outline-variant">
+            <div className="flex items-start justify-between gap-gutter-md">
+              <div className="flex flex-col gap-gutter-xs">
+                <div className="flex items-center gap-gutter-sm">
+                  <h2 className="font-headline text-headline-md text-on-surface tabular-nums">
+                    {formatHumanDate(selectedDateKey)}
+                  </h2>
+                  {selectedDateKey === todayKey && (
+                    <span className="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-surface-variant text-primary font-label text-label-md">
+                      Today
+                    </span>
+                  )}
+                </div>
+                <p className="font-body text-body-sm text-on-surface-variant tabular-nums">
+                  {selectedDayTasks.length === 0
+                    ? 'No tasks scheduled'
+                    : `${doneCount} of ${selectedDayTasks.length} ${selectedDayTasks.length === 1 ? 'task' : 'tasks'} done`}
+                </p>
               </div>
-              <p className="font-body text-body-sm text-on-surface-variant tabular-nums">
-                {selectedDayTasks.length === 0
-                  ? 'No tasks scheduled'
-                  : `${doneCount} of ${selectedDayTasks.length} ${selectedDayTasks.length === 1 ? 'task' : 'tasks'} done`}
-              </p>
+
+              <span
+                role="status"
+                className="inline-flex items-center justify-center px-gutter-sm py-gutter-xs rounded-full bg-surface-variant text-on-surface-variant font-mono text-mono-sm tabular-nums"
+              >
+                {selectedDayTasks.length}
+              </span>
             </div>
 
-            <span
-              role="status"
-              className="inline-flex items-center justify-center px-gutter-sm py-gutter-xs rounded-full bg-surface-variant text-on-surface-variant font-mono text-mono-sm tabular-nums"
-            >
-              {selectedDayTasks.length}
-            </span>
+            {selectedDayTasks.length > 0 && (
+              <div
+                className="w-full h-1.5 rounded-full bg-surface-container overflow-hidden"
+                role="progressbar"
+                aria-label="Selected day completion progress"
+                aria-valuenow={doneCount}
+                aria-valuemin={0}
+                aria-valuemax={selectedDayTasks.length}
+              >
+                <div
+                  className="h-full rounded-full bg-status-done transition-all duration-300 ease-out"
+                  style={{ width: `${Math.round((doneCount / selectedDayTasks.length) * 100)}%` }}
+                />
+              </div>
+            )}
           </header>
 
           {/* Day Task Cards */}

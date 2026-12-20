@@ -107,16 +107,16 @@ export function SettingsView({
         aria-label="Workspace profile"
         className="rounded-md bg-surface-container-lowest border border-outline-variant p-gutter-xl flex flex-wrap items-center justify-between gap-gutter-lg"
       >
-        <div className="flex items-center gap-gutter-lg">
-          <div className="w-12 h-12 rounded-md bg-surface-variant text-primary flex items-center justify-center font-headline text-headline-md">
+        <div className="flex items-center gap-gutter-lg min-w-0 flex-1">
+          <div className="w-12 h-12 rounded-md bg-surface-variant text-primary flex items-center justify-center font-headline text-headline-md shrink-0">
             PT
           </div>
-          <div className="flex flex-col gap-gutter-xs">
+          <div className="flex flex-col gap-gutter-xs min-w-0 flex-1">
             <h2 className="font-title text-title-md text-on-surface">Personal Tasks</h2>
             <p className="font-body text-body-sm text-on-surface-variant tabular-nums">
               Solo workspace · {taskCount} tasks across {groups.join(', ')}
             </p>
-            <p className="font-mono text-label-sm text-on-surface-variant/80 truncate max-w-md" title={dataPath}>
+            <p className="font-mono text-label-sm text-on-surface-variant/80 truncate" title={dataPath}>
               Stored locally: {dataPath}
             </p>
           </div>

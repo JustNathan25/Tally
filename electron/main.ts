@@ -5,6 +5,15 @@ import { rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const DATA_FILENAME = 'tally-data.json';
+const WINDOW_STATE_FILENAME = 'window-state.json';
+
+interface WindowBoundsState {
+  width: number;
+  height: number;
+  x?: number;
+  y?: number;
+  isMaximized?: boolean;
+}
 
 interface UpdateStatePayload {
   status:
@@ -95,6 +104,112 @@ function saveStoredData(data: unknown): Promise<boolean> {
     });
 
   return writeQueue;
+}
+
+function getWindowStatePath(): string {
+  const userDataDir = app.getPath('userData');
+  if (!existsSync(userDataDir)) {
+    mkdirSync(userDataDir, { recursive: true });
+  }
+  return join(userDataDir, WINDOW_STATE_FILENAME);
+}
+
+function loadWindowState(): WindowBoundsState | null {
+  try {
+    const filePath = getWindowStatePath();
+    if (!existsSync(filePath)) return null;
+    const parsed = JSON.parse(readFileSync(filePath, 'utf-8')) as Partial<WindowBoundsState>;
+    if (typeof parsed.width !== 'number' || typeof parsed.height !== 'number') return null;
+    return {
+      width: parsed.width,
+      height: parsed.height,
+      ...(typeof parsed.x === 'number' ? { x: parsed.x } : {}),
+      ...(typeof parsed.y === 'number' ? { y: parsed.y } : {}),
+      isMaximized: Boolean(parsed.isMaximized),
+    };
+  } catch {
+    return null;
+  }
+}
+
+let windowStateSaveTimer: NodeJS.Timeout | null = null;
+
+function saveWindowStateNow(win: BrowserWindow): void {
+  if (win.isDestroyed()) return;
+  const bounds = win.getNormalBounds();
+  const state: WindowBoundsState = {
+    width: Math.max(520, Math.round(bounds.width)),
+    height: Math.max(540, Math.round(bounds.height)),
+    x: Math.round(bounds.x),
+    y: Math.round(bounds.y),
+    isMaximized: win.isMaximized(),
+  };
+  void writeFile(getWindowStatePath(), JSON.stringify(state, null, 2), 'utf-8').catch(() => {});
+}
+
+function scheduleSaveWindowState(win: BrowserWindow): void {
+  if (windowStateSaveTimer) clearTimeout(windowStateSaveTimer);
+  windowStateSaveTimer = setTimeout(() => {
+    windowStateSaveTimer = null;
+    saveWindowStateNow(win);
+  }, 250);
+}
+
+function resolveInitialWindowBounds(): {
+  width: number;
+  height: number;
+  x?: number;
+  y?: number;
+  isMaximized: boolean;
+} {
+  const primaryWorkArea = screen.getPrimaryDisplay().workArea;
+  const defaultWidth = Math.min(1360, Math.max(520, primaryWorkArea.width - 40));
+  const defaultHeight = Math.min(880, Math.max(540, primaryWorkArea.height - 40));
+
+  const saved = loadWindowState();
+  if (!saved) {
+    return { width: defaultWidth, height: defaultHeight, isMaximized: false };
+  }
+
+  const displays = screen.getAllDisplays();
+  const matchingDisplay =
+    typeof saved.x === 'number' && typeof saved.y === 'number'
+      ? displays.find((d) => {
+          const wa = d.workArea;
+          const right = saved.x! + saved.width;
+          const bottom = saved.y! + saved.height;
+          return (
+            right > wa.x + 80 &&
+            saved.x! < wa.x + wa.width - 80 &&
+            bottom > wa.y + 80 &&
+            saved.y! < wa.y + wa.height - 80
+          );
+        })
+      : undefined;
+
+  const targetWorkArea = matchingDisplay?.workArea ?? primaryWorkArea;
+  const width = Math.min(targetWorkArea.width, Math.max(520, saved.width));
+  const height = Math.min(targetWorkArea.height, Math.max(540, saved.height));
+
+  if (matchingDisplay && typeof saved.x === 'number' && typeof saved.y === 'number') {
+    const clampedX = Math.max(
+      targetWorkArea.x,
+      Math.min(saved.x, targetWorkArea.x + targetWorkArea.width - width),
+    );
+    const clampedY = Math.max(
+      targetWorkArea.y,
+      Math.min(saved.y, targetWorkArea.y + targetWorkArea.height - height),
+    );
+    return {
+      width,
+      height,
+      x: clampedX,
+      y: clampedY,
+      isMaximized: Boolean(saved.isMaximized),
+    };
+  }
+
+  return { width, height, isMaximized: Boolean(saved.isMaximized) };
 }
 
 function escapeHtml(text: string): string {
@@ -515,13 +630,13 @@ function createWindow(): void {
   const iconPath = resolveAppIconPath();
   const appIcon = iconPath ? nativeImage.createFromPath(iconPath) : undefined;
 
-  const { workArea } = screen.getPrimaryDisplay();
-  const initialWidth = Math.min(1360, Math.max(520, workArea.width - 40));
-  const initialHeight = Math.min(880, Math.max(540, workArea.height - 40));
+  const initialBounds = resolveInitialWindowBounds();
 
   mainWindow = new BrowserWindow({
-    width: initialWidth,
-    height: initialHeight,
+    width: initialBounds.width,
+    height: initialBounds.height,
+    ...(typeof initialBounds.x === 'number' ? { x: initialBounds.x } : {}),
+    ...(typeof initialBounds.y === 'number' ? { y: initialBounds.y } : {}),
     minWidth: 520,
     minHeight: 540,
     title: 'Tally — Personal Task Tracker',
@@ -552,6 +667,9 @@ function createWindow(): void {
 
     const launchedAtStartup = process.argv.includes('--startup');
     if (!launchedAtStartup || saved?.settings?.minimizeToTray !== true) {
+      if (initialBounds.isMaximized) {
+        mainWindow?.maximize();
+      }
       mainWindow?.show();
     }
     refreshTrayMenu();
@@ -567,8 +685,21 @@ function createWindow(): void {
 
   mainWindow.on('show', () => refreshTrayMenu());
   mainWindow.on('hide', () => refreshTrayMenu());
+  mainWindow.on('resize', () => {
+    if (mainWindow) scheduleSaveWindowState(mainWindow);
+  });
+  mainWindow.on('move', () => {
+    if (mainWindow) scheduleSaveWindowState(mainWindow);
+  });
+  mainWindow.on('maximize', () => {
+    if (mainWindow) saveWindowStateNow(mainWindow);
+  });
+  mainWindow.on('unmaximize', () => {
+    if (mainWindow) saveWindowStateNow(mainWindow);
+  });
 
   mainWindow.on('close', (event) => {
+    if (mainWindow) saveWindowStateNow(mainWindow);
     const latest = loadStoredData();
     if (!isQuitting && latest?.settings?.minimizeToTray === true) {
       event.preventDefault();
