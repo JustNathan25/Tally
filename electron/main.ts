@@ -7,6 +7,47 @@ import { join } from 'node:path';
 const DATA_FILENAME = 'tally-data.json';
 const WINDOW_STATE_FILENAME = 'window-state.json';
 
+const API_LIMITS = {
+  maxDataBytes: 5 * 1024 * 1024, // 5 MB max serialized workspace payload
+  updateCheckCooldownMs: 60_000, // 60s between manual GitHub update checks
+  maxUpdateChecksPerHour: 15, // well below GitHub's 60 req/hr unauthenticated limit
+  maxReminderQueue: 20,
+  testPopupCooldownMs: 1_500,
+  maxSavesPer10s: 40,
+  maxStartupTogglesPer10s: 10,
+  maxExternalOpensPer10s: 5,
+} as const;
+
+function createRateLimiter(maxCalls: number, windowMs: number) {
+  const timestamps: number[] = [];
+  return {
+    allow(): boolean {
+      const now = Date.now();
+      while (timestamps.length > 0 && now - timestamps[0] >= windowMs) {
+        timestamps.shift();
+      }
+      if (timestamps.length >= maxCalls) return false;
+      timestamps.push(now);
+      return true;
+    },
+    retryAfterSeconds(): number {
+      if (timestamps.length === 0) return 0;
+      const remainingMs = windowMs - (Date.now() - timestamps[0]);
+      return Math.max(1, Math.ceil(remainingMs / 1000));
+    },
+  };
+}
+
+const updateCheckHourlyLimiter = createRateLimiter(API_LIMITS.maxUpdateChecksPerHour, 60 * 60_000);
+const saveDataLimiter = createRateLimiter(API_LIMITS.maxSavesPer10s, 10_000);
+const startupToggleLimiter = createRateLimiter(API_LIMITS.maxStartupTogglesPer10s, 10_000);
+const externalOpenLimiter = createRateLimiter(API_LIMITS.maxExternalOpensPer10s, 10_000);
+
+let lastUpdateCheckAt = 0;
+let updateCheckInFlight = false;
+let updateDownloadInFlight = false;
+let lastTestPopupAt = 0;
+
 interface WindowBoundsState {
   width: number;
   height: number;
@@ -81,10 +122,27 @@ function loadStoredData(): StoredShape | null {
 }
 
 function saveStoredData(data: unknown): Promise<boolean> {
+  if (!saveDataLimiter.allow()) {
+    console.warn('Tally save rate limit exceeded; skipping burst write.');
+    return Promise.resolve(false);
+  }
+
+  let serialized: string;
+  try {
+    serialized = JSON.stringify(data, null, 2);
+  } catch (err) {
+    console.error('Failed to serialize Tally data:', err);
+    return Promise.resolve(false);
+  }
+
+  if (Buffer.byteLength(serialized, 'utf-8') > API_LIMITS.maxDataBytes) {
+    console.error(`Refused to save Tally data: payload exceeds ${API_LIMITS.maxDataBytes} bytes.`);
+    return Promise.resolve(false);
+  }
+
   cachedData = (data && typeof data === 'object' ? (data as StoredShape) : null);
   dataLoadedFromDisk = true;
 
-  const serialized = JSON.stringify(data, null, 2);
   pendingWrites += 1;
   writeQueue = writeQueue
     .catch(() => false)
@@ -372,10 +430,19 @@ function buildReminderHtml(payload: ReminderPopupPayload, isDark: boolean): stri
 }
 
 function showReminderPopup(payload: ReminderPopupPayload): void {
+  // Rate-limit manual test popups to prevent rapid window creation spam
+  if (!payload.taskId) {
+    const now = Date.now();
+    if (now - lastTestPopupAt < API_LIMITS.testPopupCooldownMs) {
+      return;
+    }
+    lastTestPopupAt = now;
+  }
+
   // If a task reminder is already visible, queue subsequent task reminders instead of cutting it off
   if (payload.taskId && reminderWindow && !reminderWindow.isDestroyed()) {
     const alreadyQueued = reminderQueue.some((item) => item.taskId === payload.taskId);
-    if (!alreadyQueued) {
+    if (!alreadyQueued && reminderQueue.length < API_LIMITS.maxReminderQueue) {
       reminderQueue.push(payload);
     }
     return;
@@ -561,6 +628,13 @@ function formatUpdateError(err: unknown): string {
   ) {
     return 'No published release found on GitHub yet. Publish a release on JustNathan25/Tally to enable updates.';
   }
+  if (
+    msg.includes('403') ||
+    msg.includes('429') ||
+    msg.toLowerCase().includes('rate limit')
+  ) {
+    return 'GitHub rate limit reached. Please wait a few minutes before checking again.';
+  }
   if (msg.includes('ERR_INTERNET_DISCONNECTED') || msg.includes('ENOTFOUND')) {
     return 'Unable to reach GitHub. Check your internet connection.';
   }
@@ -709,7 +783,10 @@ function createWindow(): void {
   });
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith('https://') || url.startsWith('http://')) {
+    if (
+      (url.startsWith('https://') || url.startsWith('http://')) &&
+      externalOpenLimiter.allow()
+    ) {
       void shell.openExternal(url);
     }
     return { action: 'deny' };
@@ -801,6 +878,9 @@ app.whenReady().then(() => {
   });
 
   ipcMain.handle('tally:set-launch-at-startup', (_event, enabled: boolean): boolean => {
+    if (!startupToggleLimiter.allow()) {
+      return false;
+    }
     const ok = setWindowsStartup(Boolean(enabled));
     refreshTrayMenu();
     return ok;
@@ -825,6 +905,38 @@ app.whenReady().then(() => {
       return state;
     }
 
+    if (updateCheckInFlight || updateDownloadInFlight) {
+      return currentUpdateState;
+    }
+
+    const now = Date.now();
+    const elapsed = now - lastUpdateCheckAt;
+    if (lastUpdateCheckAt > 0 && elapsed < API_LIMITS.updateCheckCooldownMs) {
+      const waitSec = Math.max(1, Math.ceil((API_LIMITS.updateCheckCooldownMs - elapsed) / 1000));
+      if (currentUpdateState.status === 'available' || currentUpdateState.status === 'downloaded') {
+        return currentUpdateState;
+      }
+      const state: UpdateStatePayload = {
+        status: 'not-available',
+        version: app.getVersion(),
+        message: `Recently checked — wait ${waitSec}s before checking again.`,
+      };
+      emitUpdateStatus(state);
+      return state;
+    }
+
+    if (!updateCheckHourlyLimiter.allow()) {
+      const waitMin = Math.max(1, Math.ceil(updateCheckHourlyLimiter.retryAfterSeconds() / 60));
+      const state: UpdateStatePayload = {
+        status: 'error',
+        message: `Update check limit reached. Please try again in ~${waitMin} min.`,
+      };
+      emitUpdateStatus(state);
+      return state;
+    }
+
+    updateCheckInFlight = true;
+    lastUpdateCheckAt = now;
     try {
       emitUpdateStatus({ status: 'checking', message: 'Checking for updates...' });
       await autoUpdater.checkForUpdates();
@@ -836,11 +948,21 @@ app.whenReady().then(() => {
       };
       emitUpdateStatus(state);
       return state;
+    } finally {
+      updateCheckInFlight = false;
     }
   });
 
   ipcMain.handle('tally:download-and-install-update', async (): Promise<boolean> => {
     if (!app.isPackaged) return false;
+    if (
+      updateDownloadInFlight ||
+      currentUpdateState.status === 'downloading' ||
+      currentUpdateState.status === 'downloaded'
+    ) {
+      return false;
+    }
+    updateDownloadInFlight = true;
     try {
       emitUpdateStatus({
         status: 'downloading',
@@ -856,6 +978,8 @@ app.whenReady().then(() => {
         message: formatUpdateError(err),
       });
       return false;
+    } finally {
+      updateDownloadInFlight = false;
     }
   });
 
